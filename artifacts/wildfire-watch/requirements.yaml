@@ -1,0 +1,21 @@
+packages:
+  "leaflet": "Core map library for displaying alert locations"
+  "react-leaflet": "React bindings for Leaflet maps"
+  "@types/leaflet": "TypeScript definitions for Leaflet"
+  "recharts": "Data visualization for dashboard statistics"
+  "date-fns": "Formatting dates and timestamps"
+  "lucide-react": "Icons for the dashboard UI"
+  "framer-motion": "Animations and layout transitions"
+
+images:
+  - path: "artifacts/wildfire-watch/public/images/dashboard-bg.png"
+    description: "Abstract dark mode gradient mesh background with deep slate, glowing emergency red, and subtle orange accents"
+    aspect_ratio: "16:9"
+  - path: "artifacts/wildfire-watch/public/images/satellite-placeholder.png"
+    description: "Simulated satellite terrain view showing a dense forest area with a subtle smoke plume"
+    aspect_ratio: "16:9"
+
+notes:
+  - Assuming standard shadcn/ui components exist in src/components/ui/
+  - API hooks are imported from @workspace/api-client-react
+  - Defaulting to a strictly dark theme to fit the emergency responder aesthetic

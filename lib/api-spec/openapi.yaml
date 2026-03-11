@@ -3,13 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: WildfireWatch API - Wildfire detection and first responder alert system
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: alerts
+    description: Wildfire alert operations
+  - name: detections
+    description: Detection and analysis operations
+  - name: responders
+    description: First responder operations
+  - name: dashboard
+    description: Dashboard statistics
 paths:
   /healthz:
     get:
@@ -24,6 +32,220 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List all wildfire alerts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, acknowledged, resolved, false_alarm]
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create a new wildfire alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAlertBody"
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    get:
+      operationId: getAlert
+      tags: [alerts]
+      summary: Get alert details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Alert not found
+    patch:
+      operationId: updateAlert
+      tags: [alerts]
+      summary: Update alert status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAlertBody"
+      responses:
+        "200":
+          description: Alert updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Alert not found
+
+  /detections/analyze:
+    post:
+      operationId: analyzeImage
+      tags: [detections]
+      summary: Analyze an image for wildfire indicators
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeImageBody"
+      responses:
+        "200":
+          description: Analysis results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionResult"
+
+  /detections:
+    get:
+      operationId: listDetections
+      tags: [detections]
+      summary: List recent detection analyses
+      responses:
+        "200":
+          description: List of detections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Detection"
+
+  /responders:
+    get:
+      operationId: listResponders
+      tags: [responders]
+      summary: List first responder units
+      responses:
+        "200":
+          description: List of responders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Responder"
+    post:
+      operationId: createResponder
+      tags: [responders]
+      summary: Add a first responder unit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateResponderBody"
+      responses:
+        "201":
+          description: Responder created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Responder"
+
+  /responders/{id}/notify:
+    post:
+      operationId: notifyResponder
+      tags: [responders]
+      summary: Send alert notification to a responder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotifyResponderBody"
+      responses:
+        "200":
+          description: Notification sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [responders]
+      summary: List all notifications
+      parameters:
+        - name: alertId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +256,354 @@ components:
       required:
         - status
 
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        location:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        status:
+          type: string
+          enum: [active, acknowledged, resolved, false_alarm]
+        confidence:
+          type: number
+          format: double
+        source:
+          type: string
+          enum: [satellite, traffic_camera, manual]
+        imageUrl:
+          type: ["string", "null"]
+        detectedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - latitude
+        - longitude
+        - location
+        - severity
+        - status
+        - confidence
+        - source
+        - detectedAt
+        - createdAt
+        - updatedAt
+
+    CreateAlertBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        location:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        confidence:
+          type: number
+          format: double
+        source:
+          type: string
+          enum: [satellite, traffic_camera, manual]
+        imageUrl:
+          type: string
+      required:
+        - title
+        - description
+        - latitude
+        - longitude
+        - location
+        - severity
+        - confidence
+        - source
+
+    UpdateAlertBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, acknowledged, resolved, false_alarm]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        description:
+          type: string
+
+    AnalyzeImageBody:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+        sourceType:
+          type: string
+          enum: [satellite, traffic_camera]
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        location:
+          type: string
+      required:
+        - imageUrl
+        - sourceType
+        - latitude
+        - longitude
+        - location
+
+    DetectionResult:
+      type: object
+      properties:
+        detected:
+          type: boolean
+        confidence:
+          type: number
+          format: double
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        indicators:
+          type: array
+          items:
+            type: string
+        recommendation:
+          type: string
+        alertId:
+          type: ["integer", "null"]
+      required:
+        - detected
+        - confidence
+        - severity
+        - indicators
+        - recommendation
+
+    Detection:
+      type: object
+      properties:
+        id:
+          type: integer
+        imageUrl:
+          type: string
+        sourceType:
+          type: string
+          enum: [satellite, traffic_camera]
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        location:
+          type: string
+        detected:
+          type: boolean
+        confidence:
+          type: number
+          format: double
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        indicators:
+          type: array
+          items:
+            type: string
+        alertId:
+          type: ["integer", "null"]
+        analyzedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - imageUrl
+        - sourceType
+        - latitude
+        - longitude
+        - location
+        - detected
+        - confidence
+        - severity
+        - indicators
+        - analyzedAt
+
+    Responder:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        unitType:
+          type: string
+          enum: [fire_department, emergency_services, forest_service, police]
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        region:
+          type: string
+        available:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - unitType
+        - contactPhone
+        - contactEmail
+        - latitude
+        - longitude
+        - region
+        - available
+        - createdAt
+
+    CreateResponderBody:
+      type: object
+      properties:
+        name:
+          type: string
+        unitType:
+          type: string
+          enum: [fire_department, emergency_services, forest_service, police]
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        region:
+          type: string
+      required:
+        - name
+        - unitType
+        - contactPhone
+        - contactEmail
+        - latitude
+        - longitude
+        - region
+
+    NotifyResponderBody:
+      type: object
+      properties:
+        alertId:
+          type: integer
+        message:
+          type: string
+        priority:
+          type: string
+          enum: [normal, urgent, emergency]
+      required:
+        - alertId
+        - message
+        - priority
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        alertId:
+          type: integer
+        responderId:
+          type: integer
+        responderName:
+          type: string
+        message:
+          type: string
+        priority:
+          type: string
+          enum: [normal, urgent, emergency]
+        status:
+          type: string
+          enum: [sent, delivered, read]
+        sentAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - alertId
+        - responderId
+        - responderName
+        - message
+        - priority
+        - status
+        - sentAt
+
+    DashboardStats:
+      type: object
+      properties:
+        totalAlerts:
+          type: integer
+        activeAlerts:
+          type: integer
+        criticalAlerts:
+          type: integer
+        resolvedToday:
+          type: integer
+        totalDetections:
+          type: integer
+        positiveDetections:
+          type: integer
+        availableResponders:
+          type: integer
+        totalResponders:
+          type: integer
+        notificationsSent:
+          type: integer
+        recentAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+      required:
+        - totalAlerts
+        - activeAlerts
+        - criticalAlerts
+        - resolvedToday
+        - totalDetections
+        - positiveDetections
+        - availableResponders
+        - totalResponders
+        - notificationsSent
+        - recentAlerts
