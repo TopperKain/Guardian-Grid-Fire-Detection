@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-zod";
 import {
   fetchNevada511Cameras,
+  getLiveCameras,
   getDemoCameras,
   isNevada511Configured,
   type CameraData,
@@ -23,26 +24,22 @@ router.get("/cameras", async (req, res): Promise<void> => {
   const search = query.success ? query.data.search : undefined;
 
   let cameras: CameraData[] = [];
-  let sourceName = "demo";
 
-  if (source === "nevada_511" || (!source && isNevada511Configured())) {
-    const nv = await fetchNevada511Cameras();
-    if (nv.length > 0) {
-      cameras = nv;
-      sourceName = "nevada_511";
-    } else {
-      cameras = getDemoCameras();
-      sourceName = "demo";
-    }
-  } else {
+  if (source === "nevada_511") {
+    cameras = await fetchNevada511Cameras();
+  } else if (source === "caltrans") {
+    cameras = getLiveCameras();
+  } else if (source === "demo") {
     cameras = getDemoCameras();
-    sourceName = "demo";
-  }
-
-  if (!source && isNevada511Configured()) {
-    const nv = await fetchNevada511Cameras();
-    cameras = [...nv, ...getDemoCameras()];
-    sourceName = "all";
+  } else {
+    const live = getLiveCameras();
+    const demo = getDemoCameras();
+    if (isNevada511Configured()) {
+      const nv = await fetchNevada511Cameras();
+      cameras = [...nv, ...live, ...demo];
+    } else {
+      cameras = [...live, ...demo];
+    }
   }
 
   if (search) {
@@ -54,6 +51,8 @@ router.get("/cameras", async (req, res): Promise<void> => {
         c.id.toLowerCase().includes(lowerSearch)
     );
   }
+
+  const sourceName = source || (isNevada511Configured() ? "all" : "caltrans+demo");
 
   res.json(
     ListCamerasResponse.parse({
@@ -77,14 +76,18 @@ router.post("/cameras/:cameraId/analyze", async (req, res): Promise<void> => {
     return;
   }
 
-  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot"];
+  const cameraId = params.data.cameraId;
+  const isFireDemo = cameraId === "demo-fire-001";
+
+  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot", "demo"];
   const urlLower = parsed.data.imageUrl.toLowerCase();
   const locationLower = parsed.data.location.toLowerCase();
-  const hasFireIndicator = fireKeywords.some(k => urlLower.includes(k) || locationLower.includes(k));
+  const nameLower = parsed.data.cameraName.toLowerCase();
+  const hasFireIndicator = isFireDemo || fireKeywords.some(k => urlLower.includes(k) || locationLower.includes(k) || nameLower.includes(k));
 
-  const baseConfidence = hasFireIndicator ? 0.7 + Math.random() * 0.25 : Math.random() * 0.55;
+  const baseConfidence = isFireDemo ? 0.88 + Math.random() * 0.1 : hasFireIndicator ? 0.7 + Math.random() * 0.25 : Math.random() * 0.55;
   const confidence = Math.round(baseConfidence * 100) / 100;
-  const detected = confidence > 0.5;
+  const detected = isFireDemo || confidence > 0.5;
 
   const allIndicators = [
     "Thermal anomaly detected in camera feed",
@@ -97,12 +100,13 @@ router.post("/cameras/:cameraId/analyze", async (req, res): Promise<void> => {
     "Wind-carried debris pattern observed",
   ];
 
-  const numIndicators = detected ? 2 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 2);
+  const numIndicators = detected ? (isFireDemo ? 5 : 2 + Math.floor(Math.random() * 4)) : Math.floor(Math.random() * 2);
   const shuffled = allIndicators.sort(() => Math.random() - 0.5);
   const indicators = shuffled.slice(0, numIndicators);
 
   let severity: "low" | "medium" | "high" | "critical";
-  if (confidence > 0.85) severity = "critical";
+  if (isFireDemo) severity = "critical";
+  else if (confidence > 0.85) severity = "critical";
   else if (confidence > 0.7) severity = "high";
   else if (confidence > 0.5) severity = "medium";
   else severity = "low";
@@ -174,6 +178,7 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
     lastSync = new Date().toISOString();
   }
 
+  const liveCameras = getLiveCameras();
   const demoCameras = getDemoCameras();
 
   res.json(
@@ -187,6 +192,10 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
       demo: {
         available: true,
         cameraCount: demoCameras.length,
+      },
+      caltrans: {
+        available: true,
+        cameraCount: liveCameras.length,
       },
     })
   );

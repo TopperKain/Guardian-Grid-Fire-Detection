@@ -275,7 +275,7 @@ export const GetDashboardStatsResponse = zod.object({
  * @summary List available traffic cameras
  */
 export const ListCamerasQueryParams = zod.object({
-  source: zod.enum(["nevada_511", "demo"]).optional(),
+  source: zod.enum(["nevada_511", "caltrans", "demo"]).optional(),
   search: zod.coerce.string().optional(),
 });
 
@@ -291,6 +291,7 @@ export const ListCamerasResponse = zod.object({
       videoUrl: zod.string().nullish(),
       status: zod.enum(["online", "offline", "unknown"]),
       source: zod.string(),
+      sourceType: zod.enum(["live", "demo"]).optional(),
       lastUpdated: zod.string().nullish(),
     }),
   ),
@@ -336,4 +337,8 @@ export const GetCameraConnectionStatusResponse = zod.object({
     available: zod.boolean(),
     cameraCount: zod.number(),
   }),
+  caltrans: zod.object({
+    available: zod.boolean(),
+    cameraCount: zod.number(),
+  }).optional(),
 });

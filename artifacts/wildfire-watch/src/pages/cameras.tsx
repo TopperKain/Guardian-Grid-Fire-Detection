@@ -19,6 +19,8 @@ import {
   Loader2,
   Settings,
   Video,
+  Flame,
+  RefreshCw,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -33,6 +35,7 @@ interface CameraItem {
   videoUrl: string | null;
   status: string;
   source: string;
+  sourceType?: "live" | "demo";
   lastUpdated: string | null;
 }
 
@@ -53,6 +56,10 @@ interface ConnectionStatus {
     available: boolean;
     cameraCount: number;
   };
+  caltrans?: {
+    available: boolean;
+    cameraCount: number;
+  };
 }
 
 interface AnalysisResult {
@@ -68,6 +75,7 @@ export default function CamerasPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [analysisResults, setAnalysisResults] = useState<Record<string, AnalysisResult>>({});
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -99,7 +107,7 @@ export default function CamerasPage() {
           cameraName: camera.name,
           latitude: camera.latitude,
           longitude: camera.longitude,
-          location: `${camera.roadway}, ${camera.source === "nevada_511" ? "Nevada" : "California"}`,
+          location: `${camera.roadway}, California`,
         }),
       });
       return res.json() as Promise<AnalysisResult>;
@@ -140,6 +148,8 @@ export default function CamerasPage() {
   };
 
   const cameras = camerasData?.cameras || [];
+  const liveCount = cameras.filter(c => c.sourceType === "live").length;
+  const demoCount = cameras.filter(c => c.sourceType === "demo").length;
 
   return (
     <Layout>
@@ -152,36 +162,28 @@ export default function CamerasPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-4 bg-card border-border">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`p-2 rounded-lg ${connectionStatus?.nevada511?.connected ? "bg-green-500/10" : "bg-yellow-500/10"}`}>
-                {connectionStatus?.nevada511?.connected ? (
-                  <Wifi className="w-5 h-5 text-green-500" />
-                ) : (
-                  <Settings className="w-5 h-5 text-yellow-500" />
-                )}
-              </div>
-              <div>
-                <p className="font-semibold text-sm">Nevada 511</p>
-                <p className="text-xs text-muted-foreground">
-                  {connectionStatus?.nevada511?.apiKeyConfigured
-                    ? `Connected - ${connectionStatus.nevada511.cameraCount} cameras`
-                    : "API key not configured"}
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-green-500/10">
+              <Wifi className="w-5 h-5 text-green-500" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm">Caltrans Live</p>
+              <p className="text-xs text-muted-foreground">
+                {connectionStatus?.caltrans?.cameraCount || liveCount} live camera feeds
+              </p>
             </div>
           </div>
         </Card>
 
         <Card className="p-4 bg-card border-border">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-blue-500/10">
-              <Radio className="w-5 h-5 text-blue-500" />
+            <div className="p-2 rounded-lg bg-orange-500/10">
+              <Flame className="w-5 h-5 text-orange-500" />
             </div>
             <div>
-              <p className="font-semibold text-sm">Demo Cameras</p>
+              <p className="font-semibold text-sm">Fire Demo</p>
               <p className="text-xs text-muted-foreground">
-                {connectionStatus?.demo?.cameraCount || 0} simulated cameras active
+                {demoCount} simulated fire scenario
               </p>
             </div>
           </div>
@@ -203,13 +205,13 @@ export default function CamerasPage() {
       </div>
 
       {!connectionStatus?.nevada511?.apiKeyConfigured && (
-        <Card className="p-4 bg-yellow-500/5 border-yellow-500/20">
+        <Card className="p-4 bg-blue-500/5 border-blue-500/20">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-yellow-500 mt-0.5 shrink-0" />
+            <Settings className="w-5 h-5 text-blue-400 mt-0.5 shrink-0" />
             <div>
-              <p className="font-semibold text-sm text-yellow-500">Connect to Nevada 511</p>
+              <p className="font-semibold text-sm text-blue-400">Nevada 511 Available</p>
               <p className="text-xs text-muted-foreground mt-1">
-                To view live traffic cameras from Nevada's highway system, add your free API key.
+                Add more cameras by connecting to Nevada's highway system.
                 Register at{" "}
                 <a
                   href="https://www.nvroads.com/developers/doc"
@@ -219,7 +221,7 @@ export default function CamerasPage() {
                 >
                   nvroads.com/developers
                 </a>{" "}
-                and set the <code className="bg-secondary px-1.5 py-0.5 rounded text-xs">NEVADA_511_API_KEY</code> environment variable. Demo cameras are available in the meantime.
+                and set the <code className="bg-secondary px-1.5 py-0.5 rounded text-xs">NEVADA_511_API_KEY</code> environment variable.
               </p>
             </div>
           </div>
@@ -250,16 +252,33 @@ export default function CamerasPage() {
           {cameras.map((camera) => {
             const result = analysisResults[camera.id];
             const isAnalyzing = analyzingId === camera.id;
+            const isDemo = camera.sourceType === "demo";
+            const hasImage = camera.imageUrl && !imgErrors[camera.id];
 
             return (
               <Card
                 key={camera.id}
                 className={`overflow-hidden bg-card border-border transition-all duration-300 ${
                   result?.detected ? "border-destructive/50 shadow-lg shadow-destructive/10" : ""
-                }`}
+                } ${isDemo ? "border-orange-500/30" : ""}`}
               >
-                <div className="aspect-video bg-secondary/50 relative flex items-center justify-center">
-                  {camera.videoUrl ? (
+                <div className="aspect-video bg-secondary/50 relative overflow-hidden">
+                  {isDemo ? (
+                    <div className="absolute inset-0 bg-gradient-to-br from-red-900/80 via-orange-900/60 to-yellow-900/40 flex items-center justify-center">
+                      <div className="text-center">
+                        <Flame className="w-12 h-12 text-orange-400 mx-auto mb-2 animate-pulse" />
+                        <p className="text-xs text-orange-200 font-semibold">FIRE SIMULATION</p>
+                        <p className="text-[10px] text-orange-300/70 mt-0.5">Demo scenario — click Analyze</p>
+                      </div>
+                    </div>
+                  ) : hasImage ? (
+                    <img
+                      src={camera.imageUrl!}
+                      alt={`Live feed: ${camera.name}`}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={() => setImgErrors((prev) => ({ ...prev, [camera.id]: true }))}
+                    />
+                  ) : camera.videoUrl ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/80">
                       <Video className="w-10 h-10 text-muted-foreground" />
                       <span className="absolute bottom-2 left-2 text-xs text-muted-foreground bg-black/60 px-2 py-1 rounded">
@@ -267,12 +286,16 @@ export default function CamerasPage() {
                       </span>
                     </div>
                   ) : (
-                    <>
+                    <div className="absolute inset-0 flex items-center justify-center">
                       <Camera className="w-10 h-10 text-muted-foreground/30" />
-                      <span className="absolute bottom-2 left-2 text-xs text-muted-foreground bg-black/60 px-2 py-1 rounded">
-                        Camera Feed
-                      </span>
-                    </>
+                    </div>
+                  )}
+
+                  {hasImage && !isDemo && (
+                    <span className="absolute bottom-2 left-2 text-[10px] text-white bg-black/70 px-2 py-1 rounded flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3" />
+                      Updates every 5 min
+                    </span>
                   )}
 
                   <div className="absolute top-2 right-2 flex gap-1.5">
@@ -295,9 +318,15 @@ export default function CamerasPage() {
 
                   <Badge
                     variant="secondary"
-                    className="absolute top-2 left-2 text-[10px] bg-black/60 text-white border-0"
+                    className={`absolute top-2 left-2 text-[10px] border-0 ${
+                      isDemo
+                        ? "bg-orange-500/80 text-white"
+                        : camera.source === "nevada_511"
+                        ? "bg-blue-500/80 text-white"
+                        : "bg-green-600/80 text-white"
+                    }`}
                   >
-                    {camera.source === "nevada_511" ? "NV 511" : "DEMO"}
+                    {isDemo ? "DEMO" : camera.source === "nevada_511" ? "NV 511" : "LIVE"}
                   </Badge>
 
                   {isAnalyzing && (
@@ -362,7 +391,7 @@ export default function CamerasPage() {
                   <Button
                     size="sm"
                     className="w-full"
-                    variant={result?.detected ? "destructive" : "default"}
+                    variant={result?.detected ? "destructive" : isDemo ? "outline" : "default"}
                     onClick={() => handleAnalyze(camera)}
                     disabled={isAnalyzing}
                   >
@@ -374,7 +403,7 @@ export default function CamerasPage() {
                     ) : (
                       <>
                         <ScanEye className="w-4 h-4 mr-2" />
-                        {result ? "Re-analyze Feed" : "Analyze for Wildfire"}
+                        {result ? "Re-analyze Feed" : isDemo ? "Run Fire Demo" : "Analyze for Wildfire"}
                       </>
                     )}
                   </Button>
