@@ -280,6 +280,56 @@ export interface DashboardStats {
   recentAlerts: Alert[];
 }
 
+export type CameraStatus = (typeof CameraStatus)[keyof typeof CameraStatus];
+
+export const CameraStatus = {
+  online: "online",
+  offline: "offline",
+  unknown: "unknown",
+} as const;
+
+export interface Camera {
+  id: string;
+  name: string;
+  roadway: string;
+  latitude: number;
+  longitude: number;
+  /** @nullable */
+  imageUrl?: string | null;
+  /** @nullable */
+  videoUrl?: string | null;
+  status: CameraStatus;
+  source: string;
+  /** @nullable */
+  lastUpdated?: string | null;
+}
+
+export interface AnalyzeCameraBody {
+  imageUrl: string;
+  cameraName: string;
+  latitude: number;
+  longitude: number;
+  location: string;
+}
+
+export type CameraConnectionStatusNevada511 = {
+  connected: boolean;
+  apiKeyConfigured: boolean;
+  cameraCount: number;
+  /** @nullable */
+  lastSync?: string | null;
+};
+
+export type CameraConnectionStatusDemo = {
+  available: boolean;
+  cameraCount: number;
+};
+
+export interface CameraConnectionStatus {
+  nevada511: CameraConnectionStatusNevada511;
+  demo: CameraConnectionStatusDemo;
+}
+
 export type ListAlertsParams = {
   status?: ListAlertsStatus;
   severity?: ListAlertsSeverity;
@@ -307,4 +357,23 @@ export const ListAlertsSeverity = {
 
 export type ListNotificationsParams = {
   alertId?: number;
+};
+
+export type ListCamerasParams = {
+  source?: ListCamerasSource;
+  search?: string;
+};
+
+export type ListCamerasSource =
+  (typeof ListCamerasSource)[keyof typeof ListCamerasSource];
+
+export const ListCamerasSource = {
+  nevada_511: "nevada_511",
+  demo: "demo",
+} as const;
+
+export type ListCameras200 = {
+  cameras: Camera[];
+  source: string;
+  total: number;
 };

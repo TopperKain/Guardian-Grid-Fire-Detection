@@ -6,6 +6,7 @@ import NotFound from "@/pages/not-found";
 
 import Dashboard from "@/pages/dashboard";
 import AlertsPage from "@/pages/alerts";
+import CamerasPage from "@/pages/cameras";
 import DetectionsPage from "@/pages/detections";
 import RespondersPage from "@/pages/responders";
 import NotificationsPage from "@/pages/notifications";
@@ -24,6 +25,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/alerts" component={AlertsPage} />
+      <Route path="/cameras" component={CamerasPage} />
       <Route path="/detections" component={DetectionsPage} />
       <Route path="/responders" component={RespondersPage} />
       <Route path="/notifications" component={NotificationsPage} />

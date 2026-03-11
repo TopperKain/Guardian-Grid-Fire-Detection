@@ -18,6 +18,8 @@ tags:
     description: First responder operations
   - name: dashboard
     description: Dashboard statistics
+  - name: cameras
+    description: Live traffic camera feed operations
 paths:
   /healthz:
     get:
@@ -245,6 +247,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardStats"
+
+  /cameras:
+    get:
+      operationId: listCameras
+      tags: [cameras]
+      summary: List available traffic cameras
+      parameters:
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum: [nevada_511, demo]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of cameras
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cameras:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Camera"
+                  source:
+                    type: string
+                  total:
+                    type: integer
+                required:
+                  - cameras
+                  - source
+                  - total
+
+  /cameras/{cameraId}/analyze:
+    post:
+      operationId: analyzeCameraFeed
+      tags: [cameras]
+      summary: Analyze a live camera feed for wildfire indicators
+      parameters:
+        - name: cameraId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeCameraBody"
+      responses:
+        "200":
+          description: Analysis results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionResult"
+
+  /cameras/status:
+    get:
+      operationId: getCameraConnectionStatus
+      tags: [cameras]
+      summary: Get camera system connection status
+      responses:
+        "200":
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CameraConnectionStatus"
 
 components:
   schemas:
@@ -607,3 +683,92 @@ components:
         - totalResponders
         - notificationsSent
         - recentAlerts
+
+    Camera:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        roadway:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        imageUrl:
+          type: ["string", "null"]
+        videoUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [online, offline, unknown]
+        source:
+          type: string
+        lastUpdated:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - roadway
+        - latitude
+        - longitude
+        - status
+        - source
+
+    AnalyzeCameraBody:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+        cameraName:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        location:
+          type: string
+      required:
+        - imageUrl
+        - cameraName
+        - latitude
+        - longitude
+        - location
+
+    CameraConnectionStatus:
+      type: object
+      properties:
+        nevada511:
+          type: object
+          properties:
+            connected:
+              type: boolean
+            apiKeyConfigured:
+              type: boolean
+            cameraCount:
+              type: integer
+            lastSync:
+              type: ["string", "null"]
+          required:
+            - connected
+            - apiKeyConfigured
+            - cameraCount
+        demo:
+          type: object
+          properties:
+            available:
+              type: boolean
+            cameraCount:
+              type: integer
+          required:
+            - available
+            - cameraCount
+      required:
+        - nevada511
+        - demo

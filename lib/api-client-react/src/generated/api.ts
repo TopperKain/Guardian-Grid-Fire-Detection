@@ -18,7 +18,9 @@ import type {
 
 import type {
   Alert,
+  AnalyzeCameraBody,
   AnalyzeImageBody,
+  CameraConnectionStatus,
   CreateAlertBody,
   CreateResponderBody,
   DashboardStats,
@@ -26,6 +28,8 @@ import type {
   DetectionResult,
   HealthStatus,
   ListAlertsParams,
+  ListCameras200,
+  ListCamerasParams,
   ListNotificationsParams,
   Notification,
   NotifyResponderBody,
@@ -1043,6 +1047,266 @@ export function useGetDashboardStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDashboardStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List available traffic cameras
+ */
+export const getListCamerasUrl = (params?: ListCamerasParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/cameras?${stringifiedParams}`
+    : `/api/cameras`;
+};
+
+export const listCameras = async (
+  params?: ListCamerasParams,
+  options?: RequestInit,
+): Promise<ListCameras200> => {
+  return customFetch<ListCameras200>(getListCamerasUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCamerasQueryKey = (params?: ListCamerasParams) => {
+  return [`/api/cameras`, ...(params ? [params] : [])] as const;
+};
+
+export const getListCamerasQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCameras>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListCamerasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCameras>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCamerasQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCameras>>> = ({
+    signal,
+  }) => listCameras(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCameras>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCamerasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCameras>>
+>;
+export type ListCamerasQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List available traffic cameras
+ */
+
+export function useListCameras<
+  TData = Awaited<ReturnType<typeof listCameras>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListCamerasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listCameras>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCamerasQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Analyze a live camera feed for wildfire indicators
+ */
+export const getAnalyzeCameraFeedUrl = (cameraId: string) => {
+  return `/api/cameras/${cameraId}/analyze`;
+};
+
+export const analyzeCameraFeed = async (
+  cameraId: string,
+  analyzeCameraBody: AnalyzeCameraBody,
+  options?: RequestInit,
+): Promise<DetectionResult> => {
+  return customFetch<DetectionResult>(getAnalyzeCameraFeedUrl(cameraId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(analyzeCameraBody),
+  });
+};
+
+export const getAnalyzeCameraFeedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof analyzeCameraFeed>>,
+    TError,
+    { cameraId: string; data: BodyType<AnalyzeCameraBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof analyzeCameraFeed>>,
+  TError,
+  { cameraId: string; data: BodyType<AnalyzeCameraBody> },
+  TContext
+> => {
+  const mutationKey = ["analyzeCameraFeed"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof analyzeCameraFeed>>,
+    { cameraId: string; data: BodyType<AnalyzeCameraBody> }
+  > = (props) => {
+    const { cameraId, data } = props ?? {};
+
+    return analyzeCameraFeed(cameraId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AnalyzeCameraFeedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof analyzeCameraFeed>>
+>;
+export type AnalyzeCameraFeedMutationBody = BodyType<AnalyzeCameraBody>;
+export type AnalyzeCameraFeedMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Analyze a live camera feed for wildfire indicators
+ */
+export const useAnalyzeCameraFeed = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof analyzeCameraFeed>>,
+    TError,
+    { cameraId: string; data: BodyType<AnalyzeCameraBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof analyzeCameraFeed>>,
+  TError,
+  { cameraId: string; data: BodyType<AnalyzeCameraBody> },
+  TContext
+> => {
+  return useMutation(getAnalyzeCameraFeedMutationOptions(options));
+};
+
+/**
+ * @summary Get camera system connection status
+ */
+export const getGetCameraConnectionStatusUrl = () => {
+  return `/api/cameras/status`;
+};
+
+export const getCameraConnectionStatus = async (
+  options?: RequestInit,
+): Promise<CameraConnectionStatus> => {
+  return customFetch<CameraConnectionStatus>(
+    getGetCameraConnectionStatusUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetCameraConnectionStatusQueryKey = () => {
+  return [`/api/cameras/status`] as const;
+};
+
+export const getGetCameraConnectionStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCameraConnectionStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCameraConnectionStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCameraConnectionStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCameraConnectionStatus>>
+  > = ({ signal }) => getCameraConnectionStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCameraConnectionStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCameraConnectionStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCameraConnectionStatus>>
+>;
+export type GetCameraConnectionStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get camera system connection status
+ */
+
+export function useGetCameraConnectionStatus<
+  TData = Awaited<ReturnType<typeof getCameraConnectionStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCameraConnectionStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCameraConnectionStatusQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

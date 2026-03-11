@@ -1,11 +1,12 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Flame, Activity, ShieldAlert, RadioTower, Bell, Menu, X } from "lucide-react";
+import { Flame, Activity, ShieldAlert, RadioTower, Bell, Camera, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: Activity },
   { href: "/alerts", label: "Active Alerts", icon: ShieldAlert },
+  { href: "/cameras", label: "Live Cameras", icon: Camera },
   { href: "/detections", label: "Detections", icon: Flame },
   { href: "/responders", label: "Responders", icon: RadioTower },
   { href: "/notifications", label: "Notifications", icon: Bell },

@@ -270,3 +270,70 @@ export const GetDashboardStatsResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary List available traffic cameras
+ */
+export const ListCamerasQueryParams = zod.object({
+  source: zod.enum(["nevada_511", "demo"]).optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const ListCamerasResponse = zod.object({
+  cameras: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      roadway: zod.string(),
+      latitude: zod.number(),
+      longitude: zod.number(),
+      imageUrl: zod.string().nullish(),
+      videoUrl: zod.string().nullish(),
+      status: zod.enum(["online", "offline", "unknown"]),
+      source: zod.string(),
+      lastUpdated: zod.string().nullish(),
+    }),
+  ),
+  source: zod.string(),
+  total: zod.number(),
+});
+
+/**
+ * @summary Analyze a live camera feed for wildfire indicators
+ */
+export const AnalyzeCameraFeedParams = zod.object({
+  cameraId: zod.coerce.string(),
+});
+
+export const AnalyzeCameraFeedBody = zod.object({
+  imageUrl: zod.string(),
+  cameraName: zod.string(),
+  latitude: zod.number(),
+  longitude: zod.number(),
+  location: zod.string(),
+});
+
+export const AnalyzeCameraFeedResponse = zod.object({
+  detected: zod.boolean(),
+  confidence: zod.number(),
+  severity: zod.enum(["low", "medium", "high", "critical"]),
+  indicators: zod.array(zod.string()),
+  recommendation: zod.string(),
+  alertId: zod.number().nullish(),
+});
+
+/**
+ * @summary Get camera system connection status
+ */
+export const GetCameraConnectionStatusResponse = zod.object({
+  nevada511: zod.object({
+    connected: zod.boolean(),
+    apiKeyConfigured: zod.boolean(),
+    cameraCount: zod.number(),
+    lastSync: zod.string().nullish(),
+  }),
+  demo: zod.object({
+    available: zod.boolean(),
+    cameraCount: zod.number(),
+  }),
+});

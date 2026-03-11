@@ -46,6 +46,13 @@ A wildfire detection and first responder alert system that:
 - Supports wildfire detection analysis with confidence scoring and severity classification
 - Manages first responder units and sends prioritized notifications
 - Tracks alert lifecycle (active -> acknowledged -> resolved / false_alarm)
+- Integrates with live traffic camera systems (Nevada 511 API) with demo mode fallback
+
+### Live Camera Integration
+- **Nevada 511**: Set `NEVADA_511_API_KEY` env var to connect to Nevada DOT cameras (free key from nvroads.com/developers)
+- **Demo mode**: 12 simulated cameras across Nevada and California available without API key
+- Cameras can be individually analyzed for wildfire indicators
+- Analysis results auto-create alerts when fire is detected
 
 ### Database Tables
 - `alerts` - Wildfire alerts with coordinates, severity, status, confidence scores
@@ -62,6 +69,9 @@ A wildfire detection and first responder alert system that:
 - `POST /api/responders/:id/notify` - Send alert notification to responder
 - `GET /api/notifications` - List all notifications
 - `GET /api/dashboard/stats` - Dashboard statistics
+- `GET /api/cameras` - List available live cameras (supports Nevada 511 + demo)
+- `POST /api/cameras/:id/analyze` - Analyze a camera feed for wildfire indicators
+- `GET /api/cameras/status` - Get camera system connection status
 
 ## TypeScript & Composite Projects
 
