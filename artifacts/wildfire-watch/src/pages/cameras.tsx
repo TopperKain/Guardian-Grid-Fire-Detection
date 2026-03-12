@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
@@ -22,6 +22,29 @@ import {
   Flame,
   RefreshCw,
 } from "lucide-react";
+
+function isPlaceholderImage(img: HTMLImageElement): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    const size = 16;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0, size, size);
+    const data = ctx.getImageData(0, 0, size, size).data;
+    const pixelCount = size * size;
+
+    let totalBrightness = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      totalBrightness += (data[i] + data[i + 1] + data[i + 2]) / 3;
+    }
+    const avgBrightness = totalBrightness / pixelCount;
+    return avgBrightness > 200;
+  } catch {
+    return false;
+  }
+}
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -76,8 +99,16 @@ export default function CamerasPage() {
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [analysisResults, setAnalysisResults] = useState<Record<string, AnalysisResult>>({});
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  const [unavailable, setUnavailable] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const handleImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>, cameraId: string) => {
+    const img = e.currentTarget;
+    if (isPlaceholderImage(img)) {
+      setUnavailable((prev) => ({ ...prev, [cameraId]: true }));
+    }
+  }, []);
 
   const { data: camerasData, isLoading } = useQuery<CamerasResponse>({
     queryKey: ["cameras", searchTerm],
@@ -147,7 +178,8 @@ export default function CamerasPage() {
     analyzeMutation.mutate(camera);
   };
 
-  const cameras = camerasData?.cameras || [];
+  const allCameras = camerasData?.cameras || [];
+  const cameras = allCameras.filter(c => !unavailable[c.id]);
   const liveCount = cameras.filter(c => c.sourceType === "live").length;
   const demoCount = cameras.filter(c => c.sourceType === "demo").length;
 
@@ -275,7 +307,9 @@ export default function CamerasPage() {
                     <img
                       src={camera.imageUrl!}
                       alt={`Live feed: ${camera.name}`}
+                      crossOrigin="anonymous"
                       className="absolute inset-0 w-full h-full object-cover"
+                      onLoad={(e) => handleImageLoad(e, camera.id)}
                       onError={() => setImgErrors((prev) => ({ ...prev, [camera.id]: true }))}
                     />
                   ) : camera.videoUrl ? (

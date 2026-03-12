@@ -28,11 +28,11 @@ router.get("/cameras", async (req, res): Promise<void> => {
   if (source === "nevada_511") {
     cameras = await fetchNevada511Cameras();
   } else if (source === "caltrans") {
-    cameras = getLiveCameras();
+    cameras = await getLiveCameras();
   } else if (source === "demo") {
     cameras = getDemoCameras();
   } else {
-    const live = getLiveCameras();
+    const live = await getLiveCameras();
     const demo = getDemoCameras();
     if (isNevada511Configured()) {
       const nv = await fetchNevada511Cameras();
@@ -178,7 +178,7 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
     lastSync = new Date().toISOString();
   }
 
-  const liveCameras = getLiveCameras();
+  const liveCameras = await getLiveCameras();
   const demoCameras = getDemoCameras();
 
   res.json(
