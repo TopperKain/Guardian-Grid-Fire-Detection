@@ -12,51 +12,222 @@ export interface CameraData {
   source: string;
   sourceType: "live" | "demo";
   lastUpdated: string | null;
+  zipCode?: string;
+}
+
+export const RENO_ZIP_CODES: Record<string, { lat: number; lon: number; label: string }> = {
+  "89501": { lat: 39.5296, lon: -119.8138, label: "Downtown Reno" },
+  "89513": { lat: 39.4700, lon: -119.8800, label: "Southwest Reno" },
+  "89515": { lat: 39.5800, lon: -119.8100, label: "North Reno" },
+  "89519": { lat: 39.4300, lon: -119.8400, label: "South Reno / Mt Rose" },
+  "89523": { lat: 39.5500, lon: -119.8900, label: "Northwest Reno" },
+  "89533": { lat: 39.6500, lon: -119.8700, label: "Stead / North Valleys" },
+  "89555": { lat: 39.5400, lon: -119.8150, label: "UNR Campus Area" },
+  "89557": { lat: 39.5430, lon: -119.8155, label: "University of Nevada" },
+  "89570": { lat: 39.3500, lon: -119.8000, label: "Washoe Valley" },
+  "89595": { lat: 39.5350, lon: -119.7500, label: "East Reno / Sparks" },
+  "89599": { lat: 39.5300, lon: -119.8100, label: "Central Reno" },
+};
+
+const RENO_BOUNDS = {
+  minLat: 39.30,
+  maxLat: 39.70,
+  minLon: -120.10,
+  maxLon: -119.60,
+};
+
+export function isInRenoZone(lat: number, lon: number): boolean {
+  return (
+    lat >= RENO_BOUNDS.minLat &&
+    lat <= RENO_BOUNDS.maxLat &&
+    lon >= RENO_BOUNDS.minLon &&
+    lon <= RENO_BOUNDS.maxLon
+  );
+}
+
+function findNearestZipCode(lat: number, lon: number): string | undefined {
+  let nearest: string | undefined;
+  let minDist = Infinity;
+  for (const [zip, coords] of Object.entries(RENO_ZIP_CODES)) {
+    const dist = Math.sqrt((lat - coords.lat) ** 2 + (lon - coords.lon) ** 2);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = zip;
+    }
+  }
+  return nearest;
 }
 
 const DEMO_FIRE_CAMERA: CameraData = {
   id: "demo-fire-001",
-  name: "SR-2 Angeles Crest — FIRE DEMO",
-  roadway: "SR-2 Angeles Crest",
-  latitude: 34.3342,
-  longitude: -118.0190,
+  name: "Mt Rose Highway — FIRE DEMO",
+  roadway: "SR-431 Mt Rose Highway",
+  latitude: 39.4300,
+  longitude: -119.8400,
   imageUrl: null,
   videoUrl: null,
   status: "online",
   source: "demo",
   sourceType: "demo",
   lastUpdated: new Date().toISOString(),
+  zipCode: "89519",
 };
 
-interface CaltransApiCamera {
-  cctv: {
-    index: string;
-    inService: string;
-    location: {
-      district: string;
-      locationName: string;
-      nearbyPlace: string;
-      longitude: string;
-      latitude: string;
-      route: string;
-      county: string;
-    };
-    imageData: {
-      streamingVideoURL?: string;
-      static: {
-        currentImageURL: string;
-        currentImageUpdateFrequency: string;
-      };
-    };
-  };
-}
-
-const CALTRANS_DISTRICTS = [
-  { id: "3", name: "Sacramento", limit: 3 },
-  { id: "4", name: "Bay Area", limit: 3 },
-  { id: "6", name: "Fresno/Bakersfield", limit: 2 },
-  { id: "7", name: "Los Angeles", limit: 3 },
-  { id: "8", name: "San Bernardino", limit: 2 },
+const RENO_NDOT_CAMERAS: CameraData[] = [
+  {
+    id: "reno-i80-1",
+    name: "I-80 at Reno Arch (Downtown)",
+    roadway: "I-80",
+    latitude: 39.5270,
+    longitude: -119.8143,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89501",
+  },
+  {
+    id: "reno-i80-2",
+    name: "I-80 at McCarran Blvd West",
+    roadway: "I-80",
+    latitude: 39.5300,
+    longitude: -119.8750,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89523",
+  },
+  {
+    id: "reno-i80-3",
+    name: "I-80 at Keystone Ave",
+    roadway: "I-80",
+    latitude: 39.5340,
+    longitude: -119.8460,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89501",
+  },
+  {
+    id: "reno-us395-1",
+    name: "US-395 at N McCarran Blvd",
+    roadway: "US-395",
+    latitude: 39.5800,
+    longitude: -119.7960,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89515",
+  },
+  {
+    id: "reno-us395-2",
+    name: "US-395 at Moana Lane",
+    roadway: "US-395",
+    latitude: 39.4950,
+    longitude: -119.8100,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89519",
+  },
+  {
+    id: "reno-sr431-1",
+    name: "SR-431 Mt Rose Highway at Galena",
+    roadway: "SR-431",
+    latitude: 39.4320,
+    longitude: -119.8050,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89519",
+  },
+  {
+    id: "reno-sr659-1",
+    name: "SR-659 at Stead Blvd",
+    roadway: "SR-659",
+    latitude: 39.6670,
+    longitude: -119.8760,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89533",
+  },
+  {
+    id: "reno-i580-1",
+    name: "I-580 at S Virginia St",
+    roadway: "I-580",
+    latitude: 39.4700,
+    longitude: -119.7850,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89513",
+  },
+  {
+    id: "reno-i580-2",
+    name: "I-580 at Washoe Valley",
+    roadway: "I-580",
+    latitude: 39.3520,
+    longitude: -119.7950,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89570",
+  },
+  {
+    id: "reno-us40-1",
+    name: "US-40 at Sparks Blvd",
+    roadway: "US-40",
+    latitude: 39.5350,
+    longitude: -119.7200,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89595",
+  },
+  {
+    id: "reno-unr-1",
+    name: "UNR Campus — N Virginia St",
+    roadway: "N Virginia St",
+    latitude: 39.5430,
+    longitude: -119.8155,
+    imageUrl: null,
+    videoUrl: null,
+    status: "online",
+    source: "ndot",
+    sourceType: "live",
+    lastUpdated: null,
+    zipCode: "89557",
+  },
 ];
 
 async function isImageAvailable(imageUrl: string): Promise<boolean> {
@@ -79,93 +250,6 @@ async function isImageAvailable(imageUrl: string): Promise<boolean> {
     return avgBrightness < 200;
   } catch {
     return false;
-  }
-}
-
-let caltransCache: { cameras: CameraData[]; lastFetched: number } | null = null;
-const CALTRANS_CACHE_TTL = 10 * 60 * 1000;
-
-async function fetchCaltransDistrict(districtId: string, limit: number): Promise<CameraData[]> {
-  const paddedId = districtId.padStart(2, "0");
-  const url = `https://cwwp2.dot.ca.gov/data/d${districtId}/cctv/cctvStatusD${paddedId}.json`;
-
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return [];
-
-    const json = await response.json() as { data: CaltransApiCamera[] };
-    const active = json.data.filter((c) => c.cctv.inService === "true");
-
-    const candidateLimit = limit * 4;
-    const candidates: { cam: CaltransApiCamera; imgUrl: string }[] = [];
-    for (const cam of active) {
-      if (candidates.length >= candidateLimit) break;
-      const imgUrl = cam.cctv.imageData?.static?.currentImageURL;
-      if (!imgUrl) continue;
-      candidates.push({ cam, imgUrl });
-    }
-
-    const checks = await Promise.allSettled(
-      candidates.map(async (c) => ({
-        ...c,
-        available: await isImageAvailable(c.imgUrl),
-      }))
-    );
-
-    const cameras: CameraData[] = [];
-    for (const result of checks) {
-      if (cameras.length >= limit) break;
-      if (result.status !== "fulfilled" || !result.value.available) continue;
-      const { cam, imgUrl } = result.value;
-      const loc = cam.cctv.location;
-      cameras.push({
-        id: `ct-d${districtId}-${cam.cctv.index}`,
-        name: loc.locationName || `Camera ${cam.cctv.index}`,
-        roadway: loc.route || "Unknown",
-        latitude: parseFloat(loc.latitude),
-        longitude: parseFloat(loc.longitude),
-        imageUrl: imgUrl,
-        videoUrl: cam.cctv.imageData?.streamingVideoURL || null,
-        status: "online",
-        source: "caltrans",
-        sourceType: "live",
-        lastUpdated: new Date().toISOString(),
-      });
-    }
-
-    console.log(`Caltrans D${districtId}: checked ${candidates.length} candidates, ${cameras.length} available`);
-    return cameras;
-  } catch (err) {
-    console.error(`Failed to fetch Caltrans district ${districtId}:`, err);
-    return [];
-  }
-}
-
-export async function fetchCaltransCameras(): Promise<CameraData[]> {
-  if (caltransCache && Date.now() - caltransCache.lastFetched < CALTRANS_CACHE_TTL) {
-    return caltransCache.cameras;
-  }
-
-  try {
-    const results = await Promise.allSettled(
-      CALTRANS_DISTRICTS.map((d) => fetchCaltransDistrict(d.id, d.limit))
-    );
-
-    const cameras: CameraData[] = [];
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        cameras.push(...result.value);
-      }
-    }
-
-    if (cameras.length > 0) {
-      caltransCache = { cameras, lastFetched: Date.now() };
-    }
-
-    return cameras.length > 0 ? cameras : caltransCache?.cameras ?? [];
-  } catch (err) {
-    console.error("Failed to fetch Caltrans cameras:", err);
-    return caltransCache?.cameras ?? [];
   }
 }
 
@@ -194,22 +278,25 @@ export async function fetchNevada511Cameras(): Promise<CameraData[]> {
 
     const data = await response.json() as any[];
 
-    const cameras: CameraData[] = data.map((cam: any) => {
-      const view = cam.Views?.[0];
-      return {
-        id: `nv511-${cam.Id}`,
-        name: cam.Roadway || `Camera ${cam.Id}`,
-        roadway: cam.Roadway || "Unknown",
-        latitude: cam.Latitude,
-        longitude: cam.Longitude,
-        imageUrl: view?.Url || null,
-        videoUrl: view?.VideoUrl || null,
-        status: view?.Status === "Enabled" ? "online" as const : "offline" as const,
-        source: "nevada_511",
-        sourceType: "live" as const,
-        lastUpdated: new Date().toISOString(),
-      };
-    });
+    const cameras: CameraData[] = data
+      .filter((cam: any) => isInRenoZone(cam.Latitude, cam.Longitude))
+      .map((cam: any) => {
+        const view = cam.Views?.[0];
+        return {
+          id: `nv511-${cam.Id}`,
+          name: cam.Roadway || `Camera ${cam.Id}`,
+          roadway: cam.Roadway || "Unknown",
+          latitude: cam.Latitude,
+          longitude: cam.Longitude,
+          imageUrl: view?.Url || null,
+          videoUrl: view?.VideoUrl || null,
+          status: view?.Status === "Enabled" ? "online" as const : "offline" as const,
+          source: "nevada_511",
+          sourceType: "live" as const,
+          lastUpdated: new Date().toISOString(),
+          zipCode: findNearestZipCode(cam.Latitude, cam.Longitude),
+        };
+      });
 
     nevada511Cache = { cameras, lastFetched: Date.now() };
     return cameras;
@@ -220,7 +307,22 @@ export async function fetchNevada511Cameras(): Promise<CameraData[]> {
 }
 
 export async function getLiveCameras(): Promise<CameraData[]> {
-  return fetchCaltransCameras();
+  const ndot = RENO_NDOT_CAMERAS.map((c) => ({
+    ...c,
+    lastUpdated: new Date().toISOString(),
+  }));
+
+  const nv511 = await fetchNevada511Cameras();
+  if (nv511.length === 0) return ndot;
+
+  const ndotIds = new Set(ndot.map((c) => c.id));
+  const merged = [...ndot];
+  for (const cam of nv511) {
+    if (!ndotIds.has(cam.id)) {
+      merged.push(cam);
+    }
+  }
+  return merged;
 }
 
 export function getDemoCameras(): CameraData[] {

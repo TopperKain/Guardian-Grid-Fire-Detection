@@ -45,14 +45,13 @@ function MapBounds({ alerts }: { alerts: Alert[] }) {
 }
 
 export function MapView({ alerts, height = "400px" }: { alerts: Alert[]; height?: string }) {
-  // Default to somewhere in California if no alerts
   const center: [number, number] = alerts.length > 0 
     ? [alerts[0].latitude, alerts[0].longitude] 
-    : [36.7783, -119.4179];
+    : [39.5296, -119.8138];
 
   return (
     <div style={{ height }} className="w-full rounded-2xl overflow-hidden border border-border shadow-xl relative z-10">
-      <MapContainer center={center} zoom={6} style={{ height: "100%", width: "100%" }}>
+      <MapContainer center={center} zoom={11} style={{ height: "100%", width: "100%" }}>
         <TileLayer
           attribution='&copy; <a href="https://carto.com/">CARTO</a>'
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"

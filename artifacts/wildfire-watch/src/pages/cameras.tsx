@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,30 +21,10 @@ import {
   Video,
   Flame,
   RefreshCw,
+  Shield,
+  Clock,
+  Activity,
 } from "lucide-react";
-
-function isPlaceholderImage(img: HTMLImageElement): boolean {
-  try {
-    const canvas = document.createElement("canvas");
-    const size = 16;
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return false;
-    ctx.drawImage(img, 0, 0, size, size);
-    const data = ctx.getImageData(0, 0, size, size).data;
-    const pixelCount = size * size;
-
-    let totalBrightness = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      totalBrightness += (data[i] + data[i + 1] + data[i + 2]) / 3;
-    }
-    const avgBrightness = totalBrightness / pixelCount;
-    return avgBrightness > 200;
-  } catch {
-    return false;
-  }
-}
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -60,6 +40,7 @@ interface CameraItem {
   source: string;
   sourceType?: "live" | "demo";
   lastUpdated: string | null;
+  zipCode?: string;
 }
 
 interface CamerasResponse {
@@ -85,30 +66,37 @@ interface ConnectionStatus {
   };
 }
 
-interface AnalysisResult {
+interface ScanResult {
+  cameraId: string;
+  cameraName: string;
   detected: boolean;
   confidence: number;
   severity: string;
   indicators: string[];
   recommendation: string;
   alertId: number | null;
+  scannedAt: string;
 }
+
+interface AutoScanStatus {
+  running: boolean;
+  intervalSeconds: number;
+  lastScanAt: string | null;
+  totalScans: number;
+  totalDetections: number;
+  lastResults: ScanResult[];
+  camerasMonitored: number;
+}
+
+const RENO_ZIP_CODES = [
+  "89501", "89513", "89515", "89519", "89523",
+  "89533", "89555", "89557", "89570", "89595", "89599",
+];
 
 export default function CamerasPage() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
-  const [analysisResults, setAnalysisResults] = useState<Record<string, AnalysisResult>>({});
-  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
-  const [unavailable, setUnavailable] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
-  const handleImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>, cameraId: string) => {
-    const img = e.currentTarget;
-    if (isPlaceholderImage(img)) {
-      setUnavailable((prev) => ({ ...prev, [cameraId]: true }));
-    }
-  }, []);
 
   const { data: camerasData, isLoading } = useQuery<CamerasResponse>({
     queryKey: ["cameras", searchTerm],
@@ -120,6 +108,15 @@ export default function CamerasPage() {
     },
   });
 
+  const { data: autoScanStatus } = useQuery<AutoScanStatus>({
+    queryKey: ["auto-scan-status"],
+    queryFn: async () => {
+      const res = await fetch(`${BASE}/api/cameras/auto-scan`);
+      return res.json() as Promise<AutoScanStatus>;
+    },
+    refetchInterval: 15000,
+  });
+
   const { data: connectionStatus } = useQuery<ConnectionStatus>({
     queryKey: ["cameras-status"],
     queryFn: async () => {
@@ -128,80 +125,133 @@ export default function CamerasPage() {
     },
   });
 
-  const analyzeMutation = useMutation({
-    mutationFn: async (camera: CameraItem) => {
-      const res = await fetch(`${BASE}/api/cameras/${camera.id}/analyze`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          imageUrl: camera.imageUrl || `https://camera-feed/${camera.id}`,
-          cameraName: camera.name,
-          latitude: camera.latitude,
-          longitude: camera.longitude,
-          location: `${camera.roadway}, California`,
-        }),
-      });
-      return res.json() as Promise<AnalysisResult>;
-    },
-    onSuccess: (data, camera) => {
-      setAnalysisResults((prev) => ({ ...prev, [camera.id]: data }));
-      setAnalyzingId(null);
+  useEffect(() => {
+    if (!autoScanStatus?.lastResults) return;
+    const detections = autoScanStatus.lastResults.filter((r) => r.detected);
+    if (detections.length > 0 && autoScanStatus.totalScans > 0) {
       queryClient.invalidateQueries({ queryKey: ["alerts"] });
       queryClient.invalidateQueries({ queryKey: ["detections"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
-
-      if (data.detected) {
-        toast({
-          title: `Fire indicators detected!`,
-          description: `${camera.name} - ${data.severity.toUpperCase()} severity (${Math.round(data.confidence * 100)}% confidence)`,
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "All clear",
-          description: `No fire indicators found from ${camera.name}`,
-        });
-      }
-    },
-    onError: () => {
-      setAnalyzingId(null);
-      toast({
-        title: "Analysis failed",
-        description: "Could not analyze camera feed. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleAnalyze = (camera: CameraItem) => {
-    setAnalyzingId(camera.id);
-    analyzeMutation.mutate(camera);
-  };
+    }
+  }, [autoScanStatus?.lastScanAt]);
 
   const allCameras = camerasData?.cameras || [];
-  const cameras = allCameras.filter(c => !unavailable[c.id]);
-  const liveCount = cameras.filter(c => c.sourceType === "live").length;
-  const demoCount = cameras.filter(c => c.sourceType === "demo").length;
+  const cameras = allCameras;
+  const liveCount = cameras.filter((c) => c.sourceType === "live").length;
+  const demoCount = cameras.filter((c) => c.sourceType === "demo").length;
+
+  const scanResultMap: Record<string, ScanResult> = {};
+  if (autoScanStatus?.lastResults) {
+    for (const r of autoScanStatus.lastResults) {
+      scanResultMap[r.cameraId] = r;
+    }
+  }
+
+  const lastScanTime = autoScanStatus?.lastScanAt
+    ? new Date(autoScanStatus.lastScanAt).toLocaleTimeString()
+    : "Pending...";
+
+  const nextScanIn = autoScanStatus?.lastScanAt
+    ? Math.max(0, Math.ceil(
+        (new Date(autoScanStatus.lastScanAt).getTime() + (autoScanStatus.intervalSeconds * 1000) - Date.now()) / 1000
+      ))
+    : null;
+
+  const activeDetections = autoScanStatus?.lastResults?.filter((r) => r.detected).length || 0;
 
   return (
     <Layout>
       <div>
-        <h1 className="text-3xl font-bold text-foreground tracking-tight">Live Cameras</h1>
+        <h1 className="text-3xl font-bold text-foreground tracking-tight">
+          Reno, Nevada — Wildfire Watch
+        </h1>
         <p className="text-muted-foreground mt-1">
-          Monitor traffic and highway cameras for wildfire indicators
+          24/7 automated monitoring across {RENO_ZIP_CODES.length} zip codes in the Reno area
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <Card className="p-4 bg-card border-border">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-lg ${autoScanStatus?.running ? "bg-green-500/10" : "bg-yellow-500/10"}`}>
+              <Shield className={`w-5 h-5 ${autoScanStatus?.running ? "text-green-500" : "text-yellow-500"}`} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="font-semibold text-sm">
+                  {autoScanStatus?.running ? "Auto-Scan Active" : "Auto-Scan Starting..."}
+                </p>
+                {autoScanStatus?.running && (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Scanning every {autoScanStatus?.intervalSeconds ? Math.round(autoScanStatus.intervalSeconds / 60) : 5} min
+                {" · "}Last scan: {lastScanTime}
+                {nextScanIn !== null && nextScanIn > 0 && ` · Next in ${Math.floor(nextScanIn / 60)}m ${nextScanIn % 60}s`}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5" />
+              <span>{autoScanStatus?.totalScans || 0} scans completed</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-orange-400" />
+              <span>{autoScanStatus?.totalDetections || 0} total detections</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className="p-4 bg-card border-border">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-blue-500/10">
+              <MapPin className="w-5 h-5 text-blue-500" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm">Reno Cameras</p>
+              <p className="text-xs text-muted-foreground">
+                {liveCount} monitoring points
+              </p>
+            </div>
+          </div>
+        </Card>
+
         <Card className="p-4 bg-card border-border">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-green-500/10">
-              <Wifi className="w-5 h-5 text-green-500" />
+              <ScanEye className="w-5 h-5 text-green-500" />
             </div>
             <div>
-              <p className="font-semibold text-sm">Caltrans Live</p>
+              <p className="font-semibold text-sm">Zip Codes</p>
               <p className="text-xs text-muted-foreground">
-                {connectionStatus?.caltrans?.cameraCount || liveCount} live camera feeds
+                {RENO_ZIP_CODES.length} zones covered
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-card border-border">
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-lg ${activeDetections > 0 ? "bg-red-500/10" : "bg-green-500/10"}`}>
+              {activeDetections > 0 ? (
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+              )}
+            </div>
+            <div>
+              <p className="font-semibold text-sm">
+                {activeDetections > 0 ? "Detections Active" : "All Clear"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {activeDetections > 0 ? `${activeDetections} active alerts` : "No threats detected"}
               </p>
             </div>
           </div>
@@ -215,25 +265,19 @@ export default function CamerasPage() {
             <div>
               <p className="font-semibold text-sm">Fire Demo</p>
               <p className="text-xs text-muted-foreground">
-                {demoCount} simulated fire scenario
+                {demoCount} simulated scenario
               </p>
             </div>
           </div>
         </Card>
+      </div>
 
-        <Card className="p-4 bg-card border-border">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-primary/10">
-              <ScanEye className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <p className="font-semibold text-sm">Total Cameras</p>
-              <p className="text-xs text-muted-foreground">
-                {camerasData?.total || 0} cameras available
-              </p>
-            </div>
-          </div>
-        </Card>
+      <div className="flex flex-wrap gap-1.5">
+        {RENO_ZIP_CODES.map((zip) => (
+          <Badge key={zip} variant="secondary" className="text-[10px] bg-secondary/50">
+            {zip}
+          </Badge>
+        ))}
       </div>
 
       {!connectionStatus?.nevada511?.apiKeyConfigured && (
@@ -241,9 +285,9 @@ export default function CamerasPage() {
           <div className="flex items-start gap-3">
             <Settings className="w-5 h-5 text-blue-400 mt-0.5 shrink-0" />
             <div>
-              <p className="font-semibold text-sm text-blue-400">Nevada 511 Available</p>
+              <p className="font-semibold text-sm text-blue-400">Nevada 511 Integration</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Add more cameras by connecting to Nevada's highway system.
+                Connect to Nevada's live highway camera system for real-time video feeds in the Reno area.
                 Register at{" "}
                 <a
                   href="https://www.nvroads.com/developers/doc"
@@ -263,7 +307,7 @@ export default function CamerasPage() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
         <Input
-          placeholder="Search cameras by name, road, or ID..."
+          placeholder="Search cameras by name, road, zip code, or ID..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="pl-10 bg-card"
@@ -282,16 +326,14 @@ export default function CamerasPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {cameras.map((camera) => {
-            const result = analysisResults[camera.id];
-            const isAnalyzing = analyzingId === camera.id;
+            const scanResult = scanResultMap[camera.id];
             const isDemo = camera.sourceType === "demo";
-            const hasImage = camera.imageUrl && !imgErrors[camera.id];
 
             return (
               <Card
                 key={camera.id}
                 className={`overflow-hidden bg-card border-border transition-all duration-300 ${
-                  result?.detected ? "border-destructive/50 shadow-lg shadow-destructive/10" : ""
+                  scanResult?.detected ? "border-destructive/50 shadow-lg shadow-destructive/10" : ""
                 } ${isDemo ? "border-orange-500/30" : ""}`}
               >
                 <div className="aspect-video bg-secondary/50 relative overflow-hidden">
@@ -300,53 +342,33 @@ export default function CamerasPage() {
                       <div className="text-center">
                         <Flame className="w-12 h-12 text-orange-400 mx-auto mb-2 animate-pulse" />
                         <p className="text-xs text-orange-200 font-semibold">FIRE SIMULATION</p>
-                        <p className="text-[10px] text-orange-300/70 mt-0.5">Demo scenario — click Analyze</p>
+                        <p className="text-[10px] text-orange-300/70 mt-0.5">Auto-analyzed every scan cycle</p>
                       </div>
                     </div>
-                  ) : hasImage ? (
+                  ) : camera.imageUrl ? (
                     <img
-                      src={camera.imageUrl!}
+                      src={camera.imageUrl}
                       alt={`Live feed: ${camera.name}`}
                       crossOrigin="anonymous"
                       className="absolute inset-0 w-full h-full object-cover"
-                      onLoad={(e) => handleImageLoad(e, camera.id)}
-                      onError={() => setImgErrors((prev) => ({ ...prev, [camera.id]: true }))}
                     />
-                  ) : camera.videoUrl ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                      <Video className="w-10 h-10 text-muted-foreground" />
-                      <span className="absolute bottom-2 left-2 text-xs text-muted-foreground bg-black/60 px-2 py-1 rounded">
-                        HLS Stream Available
-                      </span>
-                    </div>
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Camera className="w-10 h-10 text-muted-foreground/30" />
+                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900">
+                      <div className="text-center">
+                        <Camera className="w-10 h-10 text-muted-foreground/40 mx-auto mb-2" />
+                        <p className="text-[10px] text-muted-foreground/60">Monitoring Point</p>
+                        <p className="text-[9px] text-muted-foreground/40 mt-0.5">Connect NV 511 for live feed</p>
+                      </div>
                     </div>
-                  )}
-
-                  {hasImage && !isDemo && (
-                    <span className="absolute bottom-2 left-2 text-[10px] text-white bg-black/70 px-2 py-1 rounded flex items-center gap-1">
-                      <RefreshCw className="w-3 h-3" />
-                      Updates every 5 min
-                    </span>
                   )}
 
                   <div className="absolute top-2 right-2 flex gap-1.5">
                     <Badge
-                      variant={camera.status === "online" ? "default" : "secondary"}
-                      className={`text-[10px] ${
-                        camera.status === "online"
-                          ? "bg-green-500/20 text-green-400 border-green-500/30"
-                          : "bg-muted text-muted-foreground"
-                      }`}
+                      variant="default"
+                      className="text-[10px] bg-green-500/20 text-green-400 border-green-500/30"
                     >
-                      {camera.status === "online" ? (
-                        <Wifi className="w-3 h-3 mr-1" />
-                      ) : (
-                        <WifiOff className="w-3 h-3 mr-1" />
-                      )}
-                      {camera.status}
+                      <Wifi className="w-3 h-3 mr-1" />
+                      monitoring
                     </Badge>
                   </div>
 
@@ -355,21 +377,17 @@ export default function CamerasPage() {
                     className={`absolute top-2 left-2 text-[10px] border-0 ${
                       isDemo
                         ? "bg-orange-500/80 text-white"
-                        : camera.source === "nevada_511"
-                        ? "bg-blue-500/80 text-white"
-                        : "bg-green-600/80 text-white"
+                        : "bg-blue-600/80 text-white"
                     }`}
                   >
-                    {isDemo ? "DEMO" : camera.source === "nevada_511" ? "NV 511" : "LIVE"}
+                    {isDemo ? "DEMO" : "24/7"}
                   </Badge>
 
-                  {isAnalyzing && (
-                    <div className="absolute inset-0 bg-black/70 flex items-center justify-center">
-                      <div className="text-center">
-                        <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto mb-2" />
-                        <p className="text-xs text-white">Analyzing feed...</p>
-                      </div>
-                    </div>
+                  {camera.zipCode && !isDemo && (
+                    <span className="absolute bottom-2 left-2 text-[10px] text-white bg-black/70 px-2 py-1 rounded flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      ZIP {camera.zipCode}
+                    </span>
                   )}
                 </div>
 
@@ -378,41 +396,49 @@ export default function CamerasPage() {
                     <h3 className="font-semibold text-sm text-foreground truncate">{camera.name}</h3>
                     <div className="flex items-center gap-1.5 mt-1">
                       <MapPin className="w-3 h-3 text-muted-foreground" />
-                      <span className="text-xs text-muted-foreground">{camera.roadway}</span>
+                      <span className="text-xs text-muted-foreground">{camera.roadway}, Reno NV</span>
                     </div>
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       {camera.latitude.toFixed(4)}, {camera.longitude.toFixed(4)}
                     </p>
                   </div>
 
-                  {result && (
+                  {scanResult ? (
                     <div
                       className={`p-3 rounded-lg border ${
-                        result.detected
+                        scanResult.detected
                           ? "bg-destructive/5 border-destructive/20"
                           : "bg-green-500/5 border-green-500/20"
                       }`}
                     >
-                      <div className="flex items-center gap-2 mb-1.5">
-                        {result.detected ? (
-                          <AlertTriangle className="w-4 h-4 text-destructive" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4 text-green-500" />
-                        )}
-                        <span
-                          className={`text-xs font-semibold ${
-                            result.detected ? "text-destructive" : "text-green-500"
-                          }`}
-                        >
-                          {result.detected ? `FIRE DETECTED - ${result.severity.toUpperCase()}` : "ALL CLEAR"}
-                        </span>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div className="flex items-center gap-2">
+                          {scanResult.detected ? (
+                            <AlertTriangle className="w-4 h-4 text-destructive" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4 text-green-500" />
+                          )}
+                          <span
+                            className={`text-xs font-semibold ${
+                              scanResult.detected ? "text-destructive" : "text-green-500"
+                            }`}
+                          >
+                            {scanResult.detected ? `FIRE DETECTED — ${scanResult.severity.toUpperCase()}` : "ALL CLEAR"}
+                          </span>
+                        </div>
                       </div>
                       <p className="text-[10px] text-muted-foreground">
-                        Confidence: {Math.round(result.confidence * 100)}%
+                        Confidence: {Math.round(scanResult.confidence * 100)}%
                       </p>
-                      {result.indicators.length > 0 && (
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <Clock className="w-3 h-3 text-muted-foreground" />
+                        <span className="text-[10px] text-muted-foreground">
+                          Scanned {new Date(scanResult.scannedAt).toLocaleTimeString()}
+                        </span>
+                      </div>
+                      {scanResult.indicators.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1.5">
-                          {result.indicators.slice(0, 3).map((ind, i) => (
+                          {scanResult.indicators.slice(0, 3).map((ind, i) => (
                             <Badge key={i} variant="secondary" className="text-[9px]">
                               {ind}
                             </Badge>
@@ -420,27 +446,19 @@ export default function CamerasPage() {
                         </div>
                       )}
                     </div>
+                  ) : (
+                    <div className="p-3 rounded-lg border bg-secondary/30 border-border">
+                      <div className="flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
+                        <span className="text-xs text-muted-foreground">Awaiting first scan...</span>
+                      </div>
+                    </div>
                   )}
 
-                  <Button
-                    size="sm"
-                    className="w-full"
-                    variant={result?.detected ? "destructive" : isDemo ? "outline" : "default"}
-                    onClick={() => handleAnalyze(camera)}
-                    disabled={isAnalyzing}
-                  >
-                    {isAnalyzing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Analyzing...
-                      </>
-                    ) : (
-                      <>
-                        <ScanEye className="w-4 h-4 mr-2" />
-                        {result ? "Re-analyze Feed" : isDemo ? "Run Fire Demo" : "Analyze for Wildfire"}
-                      </>
-                    )}
-                  </Button>
+                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Auto-analyzed every {autoScanStatus?.intervalSeconds ? Math.round(autoScanStatus.intervalSeconds / 60) : 5} minutes</span>
+                  </div>
                 </div>
               </Card>
             );

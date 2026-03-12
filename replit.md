@@ -39,20 +39,31 @@ artifacts-monorepo/
 
 ## WildfireWatch Application
 
-A wildfire detection and first responder alert system that:
-- Filters through satellite and traffic camera footage to identify potential wildfires
-- Reports findings to first responders in the area
-- Provides a real-time dashboard with interactive map (Leaflet), stats, and recent alerts
+A wildfire detection and first responder alert system focused on **Reno, Nevada** that:
+- Monitors 11 camera positions across 11 Reno-area zip codes (89501, 89513, 89515, 89519, 89523, 89533, 89555, 89557, 89570, 89595, 89599)
+- Runs **24/7 automated analysis** every 5 minutes on all cameras
+- Reports findings to first responders in the Reno area
+- Provides a real-time dashboard with interactive map (Leaflet) centered on Reno, stats, and recent alerts
 - Supports wildfire detection analysis with confidence scoring and severity classification
 - Manages first responder units and sends prioritized notifications
 - Tracks alert lifecycle (active -> acknowledged -> resolved / false_alarm)
-- Integrates with live traffic camera systems (Nevada 511 API) with demo mode fallback
 
 ### Live Camera Integration
-- **Nevada 511**: Set `NEVADA_511_API_KEY` env var to connect to Nevada DOT cameras (free key from nvroads.com/developers)
-- **Demo mode**: 12 simulated cameras across Nevada and California available without API key
-- Cameras can be individually analyzed for wildfire indicators
-- Analysis results auto-create alerts when fire is detected
+- **Nevada 511**: Set `NEVADA_511_API_KEY` env var to connect to Nevada DOT cameras (free key from nvroads.com/developers). Cameras are auto-filtered to Reno area.
+- **NDOT monitoring points**: 11 predefined camera positions covering major Reno highways (I-80, US-395, I-580, SR-431, SR-659, US-40) plus UNR campus
+- **Fire demo**: 1 simulated fire scenario (Mt Rose Highway) always triggers critical detection
+- **Auto-scan service**: Backend automatically analyzes all cameras every 5 minutes (configurable). Runs on server startup.
+
+### Auto-Scan Service (`auto-scan.ts`)
+- Starts automatically when server boots
+- Scans all live cameras + demo every 5 minutes
+- Creates alerts and detections in the database for any positive findings
+- Exposes status via `GET /api/cameras/auto-scan`
+- Manual trigger via `POST /api/cameras/auto-scan/trigger`
+
+### Reno Monitoring Zone
+- Bounding box: lat 39.30-39.70, lon -120.10 to -119.60
+- Zip codes: 89501 (Downtown), 89513 (SW Reno), 89515 (N Reno), 89519 (S Reno/Mt Rose), 89523 (NW Reno), 89533 (Stead), 89555 (UNR area), 89557 (UNR), 89570 (Washoe Valley), 89595 (E Reno/Sparks), 89599 (Central Reno)
 
 ### Database Tables
 - `alerts` - Wildfire alerts with coordinates, severity, status, confidence scores
@@ -69,9 +80,12 @@ A wildfire detection and first responder alert system that:
 - `POST /api/responders/:id/notify` - Send alert notification to responder
 - `GET /api/notifications` - List all notifications
 - `GET /api/dashboard/stats` - Dashboard statistics
-- `GET /api/cameras` - List available live cameras (supports Nevada 511 + demo)
+- `GET /api/cameras` - List Reno monitoring cameras (Nevada 511 + NDOT + demo)
 - `POST /api/cameras/:id/analyze` - Analyze a camera feed for wildfire indicators
 - `GET /api/cameras/status` - Get camera system connection status
+- `GET /api/cameras/auto-scan` - Get auto-scan status and last results
+- `POST /api/cameras/auto-scan/trigger` - Trigger manual scan
+- `GET /api/cameras/zip-codes` - List monitored Reno zip codes with coordinates
 
 ## TypeScript & Composite Projects
 
@@ -92,14 +106,16 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
+- Entry: `src/index.ts` — reads `PORT`, starts Express, starts auto-scan
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers
-- Depends on: `@workspace/db`, `@workspace/api-zod`
+- Auto-scan: `src/lib/auto-scan.ts` — 24/7 camera analysis service
+- Camera sources: `src/lib/camera-sources.ts` — Reno NDOT cameras, Nevada 511 integration, zip code mapping
+- Depends on: `@workspace/db`, `@workspace/api-zod`, `jpeg-js`
 
 ### `artifacts/wildfire-watch` (`@workspace/wildfire-watch`)
 
-React + Vite frontend for the WildfireWatch application. Uses Leaflet for mapping, Recharts for data visualization, and React Query for API calls.
+React + Vite frontend for the WildfireWatch application. Uses Leaflet for mapping, Recharts for data visualization, and React Query for API calls. Map centered on Reno, NV.
 
 ### `lib/db` (`@workspace/db`)
 

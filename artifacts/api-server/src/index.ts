@@ -1,4 +1,5 @@
 import app from "./app";
+import { startAutoScan } from "./lib/auto-scan";
 
 const rawPort = process.env["PORT"];
 
@@ -16,4 +17,6 @@ if (Number.isNaN(port) || port <= 0) {
 
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
+  console.log("Starting 24/7 auto-scan for Reno, NV monitoring zone...");
+  startAutoScan();
 });

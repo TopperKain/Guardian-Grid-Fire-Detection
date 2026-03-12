@@ -6,15 +6,19 @@ import {
   AnalyzeCameraFeedParams,
   AnalyzeCameraFeedBody,
   AnalyzeCameraFeedResponse,
-  GetCameraConnectionStatusResponse,
 } from "@workspace/api-zod";
 import {
   fetchNevada511Cameras,
   getLiveCameras,
   getDemoCameras,
   isNevada511Configured,
+  RENO_ZIP_CODES,
   type CameraData,
 } from "../lib/camera-sources";
+import {
+  getAutoScanStatus,
+  triggerManualScan,
+} from "../lib/auto-scan";
 
 const router: IRouter = Router();
 
@@ -27,19 +31,12 @@ router.get("/cameras", async (req, res): Promise<void> => {
 
   if (source === "nevada_511") {
     cameras = await fetchNevada511Cameras();
-  } else if (source === "caltrans") {
-    cameras = await getLiveCameras();
   } else if (source === "demo") {
     cameras = getDemoCameras();
   } else {
     const live = await getLiveCameras();
     const demo = getDemoCameras();
-    if (isNevada511Configured()) {
-      const nv = await fetchNevada511Cameras();
-      cameras = [...nv, ...live, ...demo];
-    } else {
-      cameras = [...live, ...demo];
-    }
+    cameras = [...live, ...demo];
   }
 
   if (search) {
@@ -48,16 +45,15 @@ router.get("/cameras", async (req, res): Promise<void> => {
       (c) =>
         c.name.toLowerCase().includes(lowerSearch) ||
         c.roadway.toLowerCase().includes(lowerSearch) ||
-        c.id.toLowerCase().includes(lowerSearch)
+        c.id.toLowerCase().includes(lowerSearch) ||
+        (c.zipCode && c.zipCode.includes(lowerSearch))
     );
   }
-
-  const sourceName = source || (isNevada511Configured() ? "all" : "caltrans+demo");
 
   res.json(
     ListCamerasResponse.parse({
       cameras,
-      source: sourceName,
+      source: "reno_nv",
       total: cameras.length,
     })
   );
@@ -180,25 +176,53 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
 
   const liveCameras = await getLiveCameras();
   const demoCameras = getDemoCameras();
+  const scanStatus = getAutoScanStatus();
 
-  res.json(
-    GetCameraConnectionStatusResponse.parse({
-      nevada511: {
-        connected: nvConnected,
-        apiKeyConfigured,
-        cameraCount: nvCameraCount,
-        lastSync,
-      },
-      demo: {
-        available: true,
-        cameraCount: demoCameras.length,
-      },
-      caltrans: {
-        available: true,
-        cameraCount: liveCameras.length,
-      },
-    })
-  );
+  res.json({
+    region: "Reno, NV",
+    nevada511: {
+      connected: nvConnected,
+      apiKeyConfigured,
+      cameraCount: nvCameraCount,
+      lastSync,
+    },
+    ndot: {
+      available: true,
+      cameraCount: liveCameras.length,
+    },
+    demo: {
+      available: true,
+      cameraCount: demoCameras.length,
+    },
+    autoScan: {
+      running: scanStatus.running,
+      totalScans: scanStatus.totalScans,
+      lastScanAt: scanStatus.lastScanAt,
+    },
+    totalCameras: liveCameras.length + demoCameras.length,
+  });
+});
+
+router.get("/cameras/auto-scan", async (_req, res): Promise<void> => {
+  const status = getAutoScanStatus();
+  res.json(status);
+});
+
+router.post("/cameras/auto-scan/trigger", async (_req, res): Promise<void> => {
+  const result = triggerManualScan();
+  if (!result.triggered) {
+    res.status(429).json(result);
+    return;
+  }
+  res.json(result);
+});
+
+router.get("/cameras/zip-codes", async (_req, res): Promise<void> => {
+  const zones = Object.entries(RENO_ZIP_CODES).map(([zip, data]) => ({
+    zipCode: zip,
+    ...data,
+  }));
+  res.json({ zones, total: zones.length });
 });
 
 export default router;
