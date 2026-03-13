@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Flame, Activity, ShieldAlert, RadioTower, Bell, Camera, Menu, X } from "lucide-react";
+import { Shield, Activity, ShieldAlert, RadioTower, Bell, Camera, Menu, X, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -24,9 +24,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
       `}>
         <div className="h-16 flex items-center px-6 border-b border-border">
-          <Flame className="w-6 h-6 text-primary mr-3 animate-pulse" />
+          <Shield className="w-6 h-6 text-primary mr-3" />
           <span className="font-display font-bold text-xl tracking-wide text-foreground">
-            Wildfire<span className="text-primary">Watch</span>
+            Guardian<span className="text-primary">Grid</span>
           </span>
         </div>
 

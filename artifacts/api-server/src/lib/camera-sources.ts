@@ -10,10 +10,18 @@ export interface CameraData {
   videoUrl: string | null;
   status: "online" | "offline" | "unknown";
   source: string;
-  sourceType: "live" | "demo";
+  sourceType: "live";
   lastUpdated: string | null;
   zipCode?: string;
 }
+
+export const DORAL_ACADEMY = {
+  lat: 39.4605,
+  lon: -119.8483,
+  name: "Doral Academy of Northern Nevada",
+};
+
+export const MAX_RANGE_MILES = 30;
 
 export const RENO_ZIP_CODES: Record<string, { lat: number; lon: number; label: string }> = {
   "89501": { lat: 39.5296, lon: -119.8138, label: "Downtown Reno" },
@@ -29,20 +37,20 @@ export const RENO_ZIP_CODES: Record<string, { lat: number; lon: number; label: s
   "89599": { lat: 39.5300, lon: -119.8100, label: "Central Reno" },
 };
 
-const RENO_BOUNDS = {
-  minLat: 39.30,
-  maxLat: 39.70,
-  minLon: -120.10,
-  maxLon: -119.60,
-};
+export function haversineDistanceMiles(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 3958.8;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
 
-export function isInRenoZone(lat: number, lon: number): boolean {
-  return (
-    lat >= RENO_BOUNDS.minLat &&
-    lat <= RENO_BOUNDS.maxLat &&
-    lon >= RENO_BOUNDS.minLon &&
-    lon <= RENO_BOUNDS.maxLon
-  );
+export function isWithinRange(lat: number, lon: number): boolean {
+  return haversineDistanceMiles(DORAL_ACADEMY.lat, DORAL_ACADEMY.lon, lat, lon) <= MAX_RANGE_MILES;
 }
 
 function findNearestZipCode(lat: number, lon: number): string | undefined {
@@ -57,21 +65,6 @@ function findNearestZipCode(lat: number, lon: number): string | undefined {
   }
   return nearest;
 }
-
-const DEMO_FIRE_CAMERA: CameraData = {
-  id: "demo-fire-001",
-  name: "Mt Rose Highway — FIRE DEMO",
-  roadway: "SR-431 Mt Rose Highway",
-  latitude: 39.4300,
-  longitude: -119.8400,
-  imageUrl: null,
-  videoUrl: null,
-  status: "online",
-  source: "demo",
-  sourceType: "demo",
-  lastUpdated: new Date().toISOString(),
-  zipCode: "89519",
-};
 
 const RENO_NDOT_CAMERAS: CameraData[] = [
   {
@@ -279,7 +272,7 @@ export async function fetchNevada511Cameras(): Promise<CameraData[]> {
     const data = await response.json() as any[];
 
     const cameras: CameraData[] = data
-      .filter((cam: any) => isInRenoZone(cam.Latitude, cam.Longitude))
+      .filter((cam: any) => isWithinRange(cam.Latitude, cam.Longitude))
       .map((cam: any) => {
         const view = cam.Views?.[0];
         return {
@@ -307,10 +300,12 @@ export async function fetchNevada511Cameras(): Promise<CameraData[]> {
 }
 
 export async function getLiveCameras(): Promise<CameraData[]> {
-  const ndot = RENO_NDOT_CAMERAS.map((c) => ({
-    ...c,
-    lastUpdated: new Date().toISOString(),
-  }));
+  const ndot = RENO_NDOT_CAMERAS
+    .filter((c) => isWithinRange(c.latitude, c.longitude))
+    .map((c) => ({
+      ...c,
+      lastUpdated: new Date().toISOString(),
+    }));
 
   const nv511 = await fetchNevada511Cameras();
   if (nv511.length === 0) return ndot;
@@ -323,10 +318,6 @@ export async function getLiveCameras(): Promise<CameraData[]> {
     }
   }
   return merged;
-}
-
-export function getDemoCameras(): CameraData[] {
-  return [DEMO_FIRE_CAMERA];
 }
 
 export function isNevada511Configured(): boolean {

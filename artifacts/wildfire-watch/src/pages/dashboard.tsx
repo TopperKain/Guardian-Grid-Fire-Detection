@@ -53,8 +53,8 @@ export default function Dashboard() {
     <Layout>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold text-white">Reno, NV — Overview</h1>
-          <p className="text-muted-foreground mt-1">24/7 wildfire monitoring and dispatch center — Reno, Nevada</p>
+          <h1 className="text-3xl font-display font-bold text-white">Guardian Grid — Overview</h1>
+          <p className="text-muted-foreground mt-1">24/7 wildfire monitoring and dispatch — 30mi radius, Doral Academy of Northern Nevada</p>
         </div>
       </div>
 

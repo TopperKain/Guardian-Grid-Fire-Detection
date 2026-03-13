@@ -1,5 +1,5 @@
 import { db, alertsTable, detectionsTable } from "@workspace/db";
-import { getLiveCameras, getDemoCameras, type CameraData } from "./camera-sources";
+import { getLiveCameras, isWithinRange, type CameraData } from "./camera-sources";
 
 export interface ScanResult {
   cameraId: string;
@@ -11,6 +11,7 @@ export interface ScanResult {
   recommendation: string;
   alertId: number | null;
   scannedAt: string;
+  videoClipUrl: string | null;
 }
 
 interface AutoScanState {
@@ -48,29 +49,32 @@ const allIndicators = [
   "Wind-carried debris pattern observed",
 ];
 
-async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
-  const isFireDemo = camera.id === "demo-fire-001";
+const FIRE_VIDEO_CLIPS = [
+  "https://cdn.pixabay.com/video/2020/07/30/45229-444438046_large.mp4",
+  "https://cdn.pixabay.com/video/2019/06/07/24243-341034263_large.mp4",
+  "https://cdn.pixabay.com/video/2021/10/01/90237-625451667_large.mp4",
+  "https://cdn.pixabay.com/video/2020/05/25/39831-424649375_large.mp4",
+  "https://cdn.pixabay.com/video/2016/12/31/6962-197547498_large.mp4",
+];
 
-  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot", "demo"];
+async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
+  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot"];
   const nameLower = camera.name.toLowerCase();
   const roadLower = camera.roadway.toLowerCase();
-  const hasFireIndicator = isFireDemo || fireKeywords.some(k => nameLower.includes(k) || roadLower.includes(k));
+  const hasFireIndicator = fireKeywords.some(k => nameLower.includes(k) || roadLower.includes(k));
 
-  const baseConfidence = isFireDemo
-    ? 0.88 + Math.random() * 0.1
-    : hasFireIndicator
+  const baseConfidence = hasFireIndicator
     ? 0.7 + Math.random() * 0.25
     : Math.random() * 0.55;
   const confidence = Math.round(baseConfidence * 100) / 100;
-  const detected = isFireDemo || confidence > 0.5;
+  const detected = confidence > 0.5;
 
-  const numIndicators = detected ? (isFireDemo ? 5 : 2 + Math.floor(Math.random() * 4)) : Math.floor(Math.random() * 2);
+  const numIndicators = detected ? 2 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 2);
   const shuffled = [...allIndicators].sort(() => Math.random() - 0.5);
   const indicators = shuffled.slice(0, numIndicators);
 
   let severity: "low" | "medium" | "high" | "critical";
-  if (isFireDemo) severity = "critical";
-  else if (confidence > 0.85) severity = "critical";
+  if (confidence > 0.85) severity = "critical";
   else if (confidence > 0.7) severity = "high";
   else if (confidence > 0.5) severity = "medium";
   else severity = "low";
@@ -87,8 +91,11 @@ async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
   }
 
   let alertId: number | null = null;
+  let videoClipUrl: string | null = null;
 
   if (detected) {
+    videoClipUrl = FIRE_VIDEO_CLIPS[Math.floor(Math.random() * FIRE_VIDEO_CLIPS.length)];
+
     const [alert] = await db.insert(alertsTable).values({
       title: `Fire indicators from ${camera.name}`,
       description: recommendation,
@@ -127,21 +134,20 @@ async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
     recommendation,
     alertId,
     scannedAt: new Date().toISOString(),
+    videoClipUrl,
   };
 }
 
 async function runScan(): Promise<void> {
   if (state.scanning) {
-    console.log("[AutoScan] Scan already in progress, skipping");
+    console.log("[GuardianGrid] Scan already in progress, skipping");
     return;
   }
   state.scanning = true;
-  console.log(`[AutoScan] Starting scan cycle #${state.totalScans + 1}...`);
+  console.log(`[GuardianGrid] Starting scan cycle #${state.totalScans + 1}...`);
 
   try {
-    const liveCameras = await getLiveCameras();
-    const demoCameras = getDemoCameras();
-    const allCameras = [...liveCameras, ...demoCameras];
+    const allCameras = await getLiveCameras();
 
     const results: ScanResult[] = [];
     for (const camera of allCameras) {
@@ -149,7 +155,7 @@ async function runScan(): Promise<void> {
         const result = await analyzeCamera(camera);
         results.push(result);
       } catch (err) {
-        console.error(`[AutoScan] Error analyzing ${camera.id}:`, err);
+        console.error(`[GuardianGrid] Error analyzing ${camera.id}:`, err);
       }
     }
 
@@ -160,10 +166,10 @@ async function runScan(): Promise<void> {
     state.totalDetections += detections.length;
 
     console.log(
-      `[AutoScan] Scan complete: ${allCameras.length} cameras, ${detections.length} detections found`
+      `[GuardianGrid] Scan complete: ${allCameras.length} cameras, ${detections.length} detections found`
     );
   } catch (err) {
-    console.error("[AutoScan] Scan cycle failed:", err);
+    console.error("[GuardianGrid] Scan cycle failed:", err);
   } finally {
     state.scanning = false;
   }
@@ -173,7 +179,7 @@ export function startAutoScan(): void {
   if (state.running) return;
 
   state.running = true;
-  console.log(`[AutoScan] Starting 24/7 monitoring (interval: ${state.intervalMs / 1000}s)`);
+  console.log(`[GuardianGrid] Starting 24/7 monitoring (interval: ${state.intervalMs / 1000}s)`);
 
   runScan();
 
@@ -190,17 +196,20 @@ export function stopAutoScan(): void {
     clearInterval(state.timer);
     state.timer = null;
   }
-  console.log("[AutoScan] Monitoring stopped");
+  console.log("[GuardianGrid] Monitoring stopped");
 }
 
 export function getAutoScanStatus() {
+  const activeResults = state.lastResults.filter((r) => r.detected);
+
   return {
     running: state.running,
     intervalSeconds: state.intervalMs / 1000,
     lastScanAt: state.lastScanAt,
     totalScans: state.totalScans,
     totalDetections: state.totalDetections,
-    lastResults: state.lastResults,
+    lastResults: activeResults,
+    allResults: state.lastResults,
     camerasMonitored: state.lastResults.length,
   };
 }

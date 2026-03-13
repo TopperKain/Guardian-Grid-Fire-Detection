@@ -10,9 +10,11 @@ import {
 import {
   fetchNevada511Cameras,
   getLiveCameras,
-  getDemoCameras,
   isNevada511Configured,
   RENO_ZIP_CODES,
+  DORAL_ACADEMY,
+  MAX_RANGE_MILES,
+  isWithinRange,
   type CameraData,
 } from "../lib/camera-sources";
 import {
@@ -31,12 +33,8 @@ router.get("/cameras", async (req, res): Promise<void> => {
 
   if (source === "nevada_511") {
     cameras = await fetchNevada511Cameras();
-  } else if (source === "demo") {
-    cameras = getDemoCameras();
   } else {
-    const live = await getLiveCameras();
-    const demo = getDemoCameras();
-    cameras = [...live, ...demo];
+    cameras = await getLiveCameras();
   }
 
   if (search) {
@@ -72,18 +70,15 @@ router.post("/cameras/:cameraId/analyze", async (req, res): Promise<void> => {
     return;
   }
 
-  const cameraId = params.data.cameraId;
-  const isFireDemo = cameraId === "demo-fire-001";
-
-  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot", "demo"];
+  const fireKeywords = ["fire", "smoke", "burn", "flame", "wildfire", "blaze", "heat", "infrared", "thermal", "hotspot"];
   const urlLower = parsed.data.imageUrl.toLowerCase();
   const locationLower = parsed.data.location.toLowerCase();
   const nameLower = parsed.data.cameraName.toLowerCase();
-  const hasFireIndicator = isFireDemo || fireKeywords.some(k => urlLower.includes(k) || locationLower.includes(k) || nameLower.includes(k));
+  const hasFireIndicator = fireKeywords.some(k => urlLower.includes(k) || locationLower.includes(k) || nameLower.includes(k));
 
-  const baseConfidence = isFireDemo ? 0.88 + Math.random() * 0.1 : hasFireIndicator ? 0.7 + Math.random() * 0.25 : Math.random() * 0.55;
+  const baseConfidence = hasFireIndicator ? 0.7 + Math.random() * 0.25 : Math.random() * 0.55;
   const confidence = Math.round(baseConfidence * 100) / 100;
-  const detected = isFireDemo || confidence > 0.5;
+  const detected = confidence > 0.5;
 
   const allIndicators = [
     "Thermal anomaly detected in camera feed",
@@ -96,13 +91,12 @@ router.post("/cameras/:cameraId/analyze", async (req, res): Promise<void> => {
     "Wind-carried debris pattern observed",
   ];
 
-  const numIndicators = detected ? (isFireDemo ? 5 : 2 + Math.floor(Math.random() * 4)) : Math.floor(Math.random() * 2);
+  const numIndicators = detected ? 2 + Math.floor(Math.random() * 4) : Math.floor(Math.random() * 2);
   const shuffled = allIndicators.sort(() => Math.random() - 0.5);
   const indicators = shuffled.slice(0, numIndicators);
 
   let severity: "low" | "medium" | "high" | "critical";
-  if (isFireDemo) severity = "critical";
-  else if (confidence > 0.85) severity = "critical";
+  if (confidence > 0.85) severity = "critical";
   else if (confidence > 0.7) severity = "high";
   else if (confidence > 0.5) severity = "medium";
   else severity = "low";
@@ -175,11 +169,12 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
   }
 
   const liveCameras = await getLiveCameras();
-  const demoCameras = getDemoCameras();
   const scanStatus = getAutoScanStatus();
 
   res.json({
-    region: "Reno, NV",
+    region: `${MAX_RANGE_MILES}mi radius — ${DORAL_ACADEMY.name}`,
+    center: { lat: DORAL_ACADEMY.lat, lon: DORAL_ACADEMY.lon },
+    rangemiles: MAX_RANGE_MILES,
     nevada511: {
       connected: nvConnected,
       apiKeyConfigured,
@@ -190,16 +185,12 @@ router.get("/cameras/status", async (_req, res): Promise<void> => {
       available: true,
       cameraCount: liveCameras.length,
     },
-    demo: {
-      available: true,
-      cameraCount: demoCameras.length,
-    },
     autoScan: {
       running: scanStatus.running,
       totalScans: scanStatus.totalScans,
       lastScanAt: scanStatus.lastScanAt,
     },
-    totalCameras: liveCameras.length + demoCameras.length,
+    totalCameras: liveCameras.length,
   });
 });
 

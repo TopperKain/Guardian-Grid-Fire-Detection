@@ -17,6 +17,6 @@ if (Number.isNaN(port) || port <= 0) {
 
 app.listen(port, () => {
   console.log(`Server listening on port ${port}`);
-  console.log("Starting 24/7 auto-scan for Reno, NV monitoring zone...");
+  console.log("Starting Guardian Grid — 30mi radius monitoring from Doral Academy of Northern Nevada...");
   startAutoScan();
 });

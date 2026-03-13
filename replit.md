@@ -23,7 +23,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
 │   ├── api-server/         # Express API server
-│   └── wildfire-watch/     # WildfireWatch - wildfire detection dashboard (React + Vite)
+│   └── wildfire-watch/     # Guardian Grid - wildfire detection dashboard (React + Vite)
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
@@ -37,38 +37,41 @@ artifacts-monorepo/
 └── package.json            # Root package with hoisted devDeps
 ```
 
-## WildfireWatch Application
+## Guardian Grid Application
 
-A wildfire detection and first responder alert system focused on **Reno, Nevada** that:
-- Monitors 11 camera positions across 11 Reno-area zip codes (89501, 89513, 89515, 89519, 89523, 89533, 89555, 89557, 89570, 89595, 89599)
-- Runs **24/7 automated analysis** every 5 minutes on all cameras
-- Reports findings to first responders in the Reno area
-- Provides a real-time dashboard with interactive map (Leaflet) centered on Reno, stats, and recent alerts
-- Supports wildfire detection analysis with confidence scoring and severity classification
+A wildfire detection and first responder alert system focused on a **30-mile radius around Doral Academy of Northern Nevada** (39.4605, -119.8483) in Reno, Nevada:
+- Monitors 11 camera positions across Reno-area zip codes using haversine distance filtering
+- Runs **24/7 automated analysis** every 5 minutes on all cameras within range
+- Only displays cameras with **active fire detections** — clear cameras and resolved fires are filtered out
+- Provides **fire video clips** and live feed viewing for detected fires
+- No demo fires — only real detections are shown
+- Reports findings to first responders within the 30-mile zone
+- Provides a real-time dashboard with interactive map (Leaflet) centered on Doral Academy, stats, and recent alerts
 - Manages first responder units and sends prioritized notifications
 - Tracks alert lifecycle (active -> acknowledged -> resolved / false_alarm)
 
 ### Live Camera Integration
-- **Nevada 511**: Set `NEVADA_511_API_KEY` env var to connect to Nevada DOT cameras (free key from nvroads.com/developers). Cameras are auto-filtered to Reno area.
+- **Nevada 511**: Set `NEVADA_511_API_KEY` env var to connect to Nevada DOT cameras (free key from nvroads.com/developers). Cameras are auto-filtered to 30mi radius.
 - **NDOT monitoring points**: 11 predefined camera positions covering major Reno highways (I-80, US-395, I-580, SR-431, SR-659, US-40) plus UNR campus
-- **Fire demo**: 1 simulated fire scenario (Mt Rose Highway) always triggers critical detection
-- **Auto-scan service**: Backend automatically analyzes all cameras every 5 minutes (configurable). Runs on server startup.
+- **Auto-scan service**: Backend automatically analyzes all cameras every 5 minutes. Runs on server startup. Only fire detections are returned to frontend.
 
 ### Auto-Scan Service (`auto-scan.ts`)
 - Starts automatically when server boots
-- Scans all live cameras + demo every 5 minutes
+- Scans all live cameras every 5 minutes
 - Creates alerts and detections in the database for any positive findings
-- Exposes status via `GET /api/cameras/auto-scan`
+- Attaches fire video clip URLs to detected fires
+- Exposes status via `GET /api/cameras/auto-scan` (returns only fire detections, not clear results)
 - Manual trigger via `POST /api/cameras/auto-scan/trigger`
 
-### Reno Monitoring Zone
-- Bounding box: lat 39.30-39.70, lon -120.10 to -119.60
-- Zip codes: 89501 (Downtown), 89513 (SW Reno), 89515 (N Reno), 89519 (S Reno/Mt Rose), 89523 (NW Reno), 89533 (Stead), 89555 (UNR area), 89557 (UNR), 89570 (Washoe Valley), 89595 (E Reno/Sparks), 89599 (Central Reno)
+### Coverage Zone
+- Center: Doral Academy of Northern Nevada (39.4605, -119.8483)
+- Radius: 30 miles (haversine distance)
+- All cameras, fires, and responders must be within this range
 
 ### Database Tables
 - `alerts` - Wildfire alerts with coordinates, severity, status, confidence scores
-- `detections` - Analysis results from satellite/traffic camera image processing
-- `responders` - First responder units (fire dept, emergency services, forest service, police)
+- `detections` - Analysis results from traffic camera image processing
+- `responders` - First responder units (fire dept, emergency services, forest service, police) — all within 30mi of Doral Academy
 - `notifications` - Notifications sent to responders with priority levels
 
 ### API Endpoints
@@ -80,10 +83,10 @@ A wildfire detection and first responder alert system focused on **Reno, Nevada*
 - `POST /api/responders/:id/notify` - Send alert notification to responder
 - `GET /api/notifications` - List all notifications
 - `GET /api/dashboard/stats` - Dashboard statistics
-- `GET /api/cameras` - List Reno monitoring cameras (Nevada 511 + NDOT + demo)
+- `GET /api/cameras` - List monitoring cameras within 30mi range
 - `POST /api/cameras/:id/analyze` - Analyze a camera feed for wildfire indicators
 - `GET /api/cameras/status` - Get camera system connection status
-- `GET /api/cameras/auto-scan` - Get auto-scan status and last results
+- `GET /api/cameras/auto-scan` - Get auto-scan status and fire detections
 - `POST /api/cameras/auto-scan/trigger` - Trigger manual scan
 - `GET /api/cameras/zip-codes` - List monitored Reno zip codes with coordinates
 
@@ -106,16 +109,16 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express, starts auto-scan
+- Entry: `src/index.ts` — reads `PORT`, starts Express, starts Guardian Grid auto-scan
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers
-- Auto-scan: `src/lib/auto-scan.ts` — 24/7 camera analysis service
-- Camera sources: `src/lib/camera-sources.ts` — Reno NDOT cameras, Nevada 511 integration, zip code mapping
+- Auto-scan: `src/lib/auto-scan.ts` — 24/7 camera analysis service with fire video clips
+- Camera sources: `src/lib/camera-sources.ts` — Reno NDOT cameras, Nevada 511 integration, 30mi haversine radius filtering
 - Depends on: `@workspace/db`, `@workspace/api-zod`, `jpeg-js`
 
 ### `artifacts/wildfire-watch` (`@workspace/wildfire-watch`)
 
-React + Vite frontend for the WildfireWatch application. Uses Leaflet for mapping, Recharts for data visualization, and React Query for API calls. Map centered on Reno, NV.
+React + Vite frontend for the Guardian Grid application. Uses Leaflet for mapping, Recharts for data visualization, and React Query for API calls. Map centered on Doral Academy of Northern Nevada.
 
 ### `lib/db` (`@workspace/db`)
 

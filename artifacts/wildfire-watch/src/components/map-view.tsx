@@ -47,7 +47,7 @@ function MapBounds({ alerts }: { alerts: Alert[] }) {
 export function MapView({ alerts, height = "400px" }: { alerts: Alert[]; height?: string }) {
   const center: [number, number] = alerts.length > 0 
     ? [alerts[0].latitude, alerts[0].longitude] 
-    : [39.5296, -119.8138];
+    : [39.4605, -119.8483];
 
   return (
     <div style={{ height }} className="w-full rounded-2xl overflow-hidden border border-border shadow-xl relative z-10">
