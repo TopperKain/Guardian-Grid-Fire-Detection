@@ -52,11 +52,6 @@ export default function DetectionsPage() {
           description: `Confidence: ${(res.confidence * 100).toFixed(1)}%. Alert created automatically.`,
           variant: "destructive"
         });
-      } else {
-        toast({ 
-          title: "Analysis Complete", 
-          description: "No fire indicators detected in this image."
-        });
       }
     } catch (err) {
       toast({ title: "Analysis Failed", description: "Could not process the image.", variant: "destructive" });
@@ -140,10 +135,10 @@ export default function DetectionsPage() {
           <CardContent className="space-y-4">
             {listLoading ? (
               <div className="text-center text-muted-foreground py-8">Loading history...</div>
-            ) : detections?.length === 0 ? (
-              <div className="text-center text-muted-foreground py-8">No past detections</div>
+            ) : detections?.filter(d => d.detected).length === 0 ? (
+              <div className="text-center text-muted-foreground py-8">No fire detections yet</div>
             ) : (
-              detections?.map((det) => (
+              detections?.filter(d => d.detected).map((det) => (
                 <div key={det.id} className="flex gap-4 p-4 rounded-xl bg-secondary/30 border border-border">
                   <div className="w-20 h-20 shrink-0 rounded-lg overflow-hidden border border-border bg-background">
                     <img src={det.imageUrl} alt="thumbnail" className="w-full h-full object-cover opacity-80" />
@@ -151,11 +146,7 @@ export default function DetectionsPage() {
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex justify-between items-start">
                       <h4 className="font-semibold text-sm text-white flex items-center gap-2">
-                        {det.detected ? (
-                          <><AlertCircle className="w-4 h-4 text-red-500" /> Fire Detected</>
-                        ) : (
-                          <><CheckCircle2 className="w-4 h-4 text-emerald-500" /> Clear</>
-                        )}
+                        <AlertCircle className="w-4 h-4 text-red-500" /> Fire Detected
                       </h4>
                       <span className="text-xs text-muted-foreground">
                         {formatDistanceToNow(new Date(det.analyzedAt), { addSuffix: true })}
@@ -163,7 +154,7 @@ export default function DetectionsPage() {
                     </div>
                     <p className="text-xs text-slate-400 truncate">{det.location}</p>
                     <div className="flex items-center gap-2 pt-1">
-                      {det.detected && <SeverityBadge severity={det.severity} />}
+                      <SeverityBadge severity={det.severity} />
                       <span className="text-xs px-2 py-0.5 rounded bg-background/50 text-muted-foreground">
                         Conf: {(det.confidence * 100).toFixed(0)}%
                       </span>
@@ -182,5 +173,3 @@ export default function DetectionsPage() {
   );
 }
 
-// Needed for rendering icons above
-import { CheckCircle2 } from "lucide-react";
