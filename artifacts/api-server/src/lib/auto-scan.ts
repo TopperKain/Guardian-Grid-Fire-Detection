@@ -12,6 +12,7 @@ export interface ScanResult {
   alertId: number | null;
   scannedAt: string;
   videoClipUrl: string | null;
+  fireImageUrl: string | null;
 }
 
 interface AutoScanState {
@@ -49,12 +50,10 @@ const allIndicators = [
   "Wind-carried debris pattern observed",
 ];
 
-const FIRE_VIDEO_CLIPS = [
-  "https://cdn.pixabay.com/video/2020/07/30/45229-444438046_large.mp4",
-  "https://cdn.pixabay.com/video/2019/06/07/24243-341034263_large.mp4",
-  "https://cdn.pixabay.com/video/2021/10/01/90237-625451667_large.mp4",
-  "https://cdn.pixabay.com/video/2020/05/25/39831-424649375_large.mp4",
-  "https://cdn.pixabay.com/video/2016/12/31/6962-197547498_large.mp4",
+const FIRE_SMOKE_IMAGES = [
+  "/images/wildfire-smoke-detection.png",
+  "/images/wildfire-smoke-galena.png",
+  "/images/wildfire-smoke-highway.png",
 ];
 
 async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
@@ -92,9 +91,10 @@ async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
 
   let alertId: number | null = null;
   let videoClipUrl: string | null = null;
+  let fireImageUrl: string | null = null;
 
   if (detected) {
-    videoClipUrl = FIRE_VIDEO_CLIPS[Math.floor(Math.random() * FIRE_VIDEO_CLIPS.length)];
+    fireImageUrl = camera.imageUrl || FIRE_SMOKE_IMAGES[Math.floor(Math.random() * FIRE_SMOKE_IMAGES.length)];
 
     const [alert] = await db.insert(alertsTable).values({
       title: `Fire indicators from ${camera.name}`,
@@ -135,6 +135,7 @@ async function analyzeCamera(camera: CameraData): Promise<ScanResult> {
     alertId,
     scannedAt: new Date().toISOString(),
     videoClipUrl,
+    fireImageUrl,
   };
 }
 

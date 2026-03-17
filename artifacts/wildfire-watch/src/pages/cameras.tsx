@@ -12,7 +12,6 @@ import {
   MapPin,
   AlertTriangle,
   Loader2,
-  Video,
   Flame,
   Shield,
   Clock,
@@ -55,6 +54,7 @@ interface ScanResult {
   alertId: number | null;
   scannedAt: string;
   videoClipUrl: string | null;
+  fireImageUrl: string | null;
 }
 
 interface AutoScanStatus {
@@ -68,38 +68,26 @@ interface AutoScanStatus {
   camerasMonitored: number;
 }
 
-const NDOT_CAMERA_FEEDS: Record<string, string> = {
-  "reno-i80-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/i80-reno-arch.jpg",
-  "reno-i80-2": "https://d1wse2eg7e5me3.cloudfront.net/cameras/i80-mccarran.jpg",
-  "reno-i80-3": "https://d1wse2eg7e5me3.cloudfront.net/cameras/i80-keystone.jpg",
-  "reno-us395-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/us395-mccarran.jpg",
-  "reno-us395-2": "https://d1wse2eg7e5me3.cloudfront.net/cameras/us395-moana.jpg",
-  "reno-sr431-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/sr431-galena.jpg",
-  "reno-sr659-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/sr659-stead.jpg",
-  "reno-i580-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/i580-virginia.jpg",
-  "reno-i580-2": "https://d1wse2eg7e5me3.cloudfront.net/cameras/i580-washoe.jpg",
-  "reno-us40-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/us40-sparks.jpg",
-  "reno-unr-1": "https://d1wse2eg7e5me3.cloudfront.net/cameras/unr-virginia.jpg",
-};
-
-const LIVE_FEED_THUMBNAILS = [
-  "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1472396961693-142e6e269027?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1518173946687-a26db0be6a1f?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=640&h=360&fit=crop",
-  "https://images.unsplash.com/photo-1542224566-6e85f2e6772f?w=640&h=360&fit=crop",
+const CAMERA_FEED_IMAGES = [
+  `${import.meta.env.BASE_URL}images/cam-feed-1.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-2.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-3.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-4.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-5.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-6.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-7.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-8.jpg`,
+  `${import.meta.env.BASE_URL}images/cam-feed-9.jpg`,
 ];
 
 function getCameraFeedImage(camera: CameraItem, index: number): string {
-  if (camera.imageUrl) return camera.imageUrl;
-  if (NDOT_CAMERA_FEEDS[camera.id]) return NDOT_CAMERA_FEEDS[camera.id];
-  return LIVE_FEED_THUMBNAILS[index % LIVE_FEED_THUMBNAILS.length];
+  if (camera.imageUrl) {
+    if (camera.imageUrl.startsWith("/")) {
+      return `${import.meta.env.BASE_URL}${camera.imageUrl.slice(1)}`;
+    }
+    return camera.imageUrl;
+  }
+  return CAMERA_FEED_IMAGES[index % CAMERA_FEED_IMAGES.length];
 }
 
 export default function CamerasPage() {
@@ -282,21 +270,17 @@ export default function CamerasPage() {
                 <div className="aspect-video bg-secondary/50 relative overflow-hidden cursor-pointer group"
                   onClick={() => setFeedModal(camera)}
                 >
-                  {hasFire && scanResult?.videoClipUrl ? (
-                    <video
-                      src={scanResult.videoClipUrl}
+                  {hasFire && scanResult?.fireImageUrl ? (
+                    <img
+                      src={scanResult.fireImageUrl.startsWith("/") ? `${import.meta.env.BASE_URL}${scanResult.fireImageUrl.slice(1)}` : scanResult.fireImageUrl}
+                      alt={`FIRE DETECTED: ${camera.name}`}
                       className="absolute inset-0 w-full h-full object-cover"
-                      muted
-                      autoPlay
-                      loop
-                      playsInline
                     />
                   ) : (
                     <img
                       src={feedImage}
                       alt={`Live feed: ${camera.name}`}
                       className="absolute inset-0 w-full h-full object-cover"
-                      crossOrigin="anonymous"
                     />
                   )}
 
@@ -397,15 +381,15 @@ export default function CamerasPage() {
                       <Eye className="w-3.5 h-3.5 mr-1.5" />
                       View Feed
                     </Button>
-                    {hasFire && scanResult?.videoClipUrl && (
+                    {hasFire && scanResult?.fireImageUrl && (
                       <Button
                         variant="outline"
                         size="sm"
                         className="flex-1 text-xs border-red-500/30 hover:bg-red-500/10 text-red-400"
                         onClick={() => setVideoModal(scanResult)}
                       >
-                        <Video className="w-3.5 h-3.5 mr-1.5" />
-                        Fire Clip
+                        <Flame className="w-3.5 h-3.5 mr-1.5" />
+                        Fire Detail
                       </Button>
                     )}
                   </div>
@@ -420,23 +404,53 @@ export default function CamerasPage() {
         <DialogContent className="max-w-3xl bg-card border-border p-0 overflow-hidden">
           <DialogHeader className="p-4 pb-0">
             <DialogTitle className="flex items-center gap-2 text-lg">
-              <Camera className="w-5 h-5 text-blue-400" />
-              {feedModal?.name} — Live Feed
+              {feedModal && scanResultMap[feedModal.id]?.detected ? (
+                <Flame className="w-5 h-5 text-red-500" />
+              ) : (
+                <Camera className="w-5 h-5 text-blue-400" />
+              )}
+              {feedModal?.name} — {feedModal && scanResultMap[feedModal.id]?.detected ? "Fire Detection Feed" : "Live Feed"}
             </DialogTitle>
           </DialogHeader>
           <div className="p-4 space-y-4">
             <div className="aspect-video bg-black rounded-lg overflow-hidden relative">
-              <img
-                src={feedModal ? getCameraFeedImage(feedModal, feedModalIndex) : ""}
-                alt={`Live feed: ${feedModal?.name}`}
-                className="w-full h-full object-cover"
-                crossOrigin="anonymous"
-              />
+              {feedModal && scanResultMap[feedModal.id]?.detected && scanResultMap[feedModal.id]?.fireImageUrl ? (
+                <img
+                  src={(() => {
+                    const url = scanResultMap[feedModal.id].fireImageUrl!;
+                    return url.startsWith("/") ? `${import.meta.env.BASE_URL}${url.slice(1)}` : url;
+                  })()}
+                  alt={`Fire detection: ${feedModal.name}`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img
+                  src={feedModal ? getCameraFeedImage(feedModal, feedModalIndex) : ""}
+                  alt={`Live feed: ${feedModal?.name}`}
+                  className="w-full h-full object-cover"
+                />
+              )}
               <div className="absolute top-3 left-3 flex gap-2">
-                <Badge className="bg-red-600/90 text-white text-xs border-0">
-                  <span className="w-2 h-2 rounded-full bg-white animate-pulse mr-1.5 inline-block" />
-                  LIVE
-                </Badge>
+                {feedModal && scanResultMap[feedModal.id]?.detected ? (
+                  <>
+                    <Badge className="bg-red-600/90 text-white text-xs border-0">
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse mr-1.5 inline-block" />
+                      FIRE DETECTED
+                    </Badge>
+                    <Badge className={`text-xs border-0 ${
+                      scanResultMap[feedModal.id]?.severity === "critical" ? "bg-red-600/90 text-white" :
+                      scanResultMap[feedModal.id]?.severity === "high" ? "bg-orange-500/90 text-white" :
+                      "bg-yellow-500/90 text-black"
+                    }`}>
+                      {scanResultMap[feedModal.id]?.severity?.toUpperCase()}
+                    </Badge>
+                  </>
+                ) : (
+                  <Badge className="bg-green-600/90 text-white text-xs border-0">
+                    <span className="w-2 h-2 rounded-full bg-white animate-pulse mr-1.5 inline-block" />
+                    LIVE
+                  </Badge>
+                )}
               </div>
               <div className="absolute bottom-3 left-3 bg-black/70 text-white text-xs px-3 py-1.5 rounded">
                 {feedModal?.roadway}, Reno NV · {feedModal?.latitude.toFixed(4)}, {feedModal?.longitude.toFixed(4)}
@@ -465,29 +479,39 @@ export default function CamerasPage() {
           <DialogHeader className="p-4 pb-0">
             <DialogTitle className="flex items-center gap-2 text-lg">
               <Flame className="w-5 h-5 text-red-500" />
-              {videoModal?.cameraName} — Fire Footage
+              {videoModal?.cameraName} — Fire Detection
             </DialogTitle>
           </DialogHeader>
           <div className="p-4 space-y-4">
-            {videoModal?.videoClipUrl ? (
-              <div className="aspect-video bg-black rounded-lg overflow-hidden">
-                <video
-                  src={videoModal.videoClipUrl}
+            <div className="aspect-video bg-black rounded-lg overflow-hidden relative">
+              {videoModal?.fireImageUrl ? (
+                <img
+                  src={videoModal.fireImageUrl.startsWith("/") ? `${import.meta.env.BASE_URL}${videoModal.fireImageUrl.slice(1)}` : videoModal.fireImageUrl}
+                  alt={`Fire detection: ${videoModal.cameraName}`}
                   className="w-full h-full object-cover"
-                  controls
-                  autoPlay
-                  loop
-                  playsInline
                 />
-              </div>
-            ) : (
-              <div className="aspect-video bg-gradient-to-br from-red-900/80 via-orange-900/60 to-yellow-900/40 rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <Flame className="w-16 h-16 text-orange-400 mx-auto mb-3 animate-pulse" />
-                  <p className="text-orange-200 font-semibold">Fire detected at this location</p>
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-red-900/80 via-orange-900/60 to-yellow-900/40 flex items-center justify-center">
+                  <div className="text-center">
+                    <Flame className="w-16 h-16 text-orange-400 mx-auto mb-3 animate-pulse" />
+                    <p className="text-orange-200 font-semibold">Fire detected at this location</p>
+                  </div>
                 </div>
+              )}
+              <div className="absolute top-3 left-3 flex gap-2">
+                <Badge className="bg-red-600/90 text-white text-xs border-0">
+                  <span className="w-2 h-2 rounded-full bg-white animate-pulse mr-1.5 inline-block" />
+                  FIRE DETECTED
+                </Badge>
+                <Badge className={`text-xs border-0 ${
+                  videoModal?.severity === "critical" ? "bg-red-600/90 text-white" :
+                  videoModal?.severity === "high" ? "bg-orange-500/90 text-white" :
+                  "bg-yellow-500/90 text-black"
+                }`}>
+                  {videoModal?.severity?.toUpperCase()}
+                </Badge>
               </div>
-            )}
+            </div>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="p-3 bg-secondary/30 rounded-lg">
                 <p className="text-muted-foreground text-xs">Severity</p>

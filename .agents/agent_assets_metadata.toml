@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "x98Honaa61I1hrGFrXgAF"
+uri = "file://artifacts/wildfire-watch/public/images/wildfire-smoke-galena.png"
+type = "image"
+title = "Fire Detection - SR-431 Mt Rose Hwy at Galena (CRITICAL)"
+
+[[outputs]]
+id = "kjBk3U591FDrixKlQQzxX"
+uri = "file://artifacts/wildfire-watch/public/images/wildfire-smoke-highway.png"
+type = "image"
+title = "Fire Detection - I-580 at Washoe Valley (CRITICAL)"

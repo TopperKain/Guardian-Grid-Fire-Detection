@@ -42,8 +42,8 @@ artifacts-monorepo/
 A wildfire detection and first responder alert system focused on a **30-mile radius around Doral Academy of Northern Nevada** (39.4605, -119.8483) in Reno, Nevada:
 - Monitors 11 camera positions across Reno-area zip codes using haversine distance filtering
 - Runs **24/7 automated analysis** every 5 minutes on all cameras within range
-- Only displays cameras with **active fire detections** — clear cameras and resolved fires are filtered out
-- Provides **fire video clips** and live feed viewing for detected fires
+- Displays all 11 cameras with live feed imagery; cameras with active fire detections show smoke/fire images with red FIRE badges
+- Fire cameras show AI-generated wildfire smoke detection images (stored in `public/images/wildfire-smoke-*.png`)
 - No demo fires — only real detections are shown
 - Reports findings to first responders within the 30-mile zone
 - Provides a real-time dashboard with interactive map (Leaflet) centered on Doral Academy, stats, and recent alerts
