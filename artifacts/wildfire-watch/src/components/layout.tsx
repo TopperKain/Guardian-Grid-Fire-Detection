@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Shield, Activity, ShieldAlert, RadioTower, Bell, Camera, Menu, X, Flame } from "lucide-react";
+import { Activity, ShieldAlert, RadioTower, Bell, Camera, Menu, X, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -23,8 +23,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border transition-transform duration-300 ease-in-out
         ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
       `}>
-        <div className="h-16 flex items-center px-6 border-b border-border">
-          <Shield className="w-6 h-6 text-primary mr-3" />
+        <div className="h-16 flex items-center px-4 border-b border-border gap-3">
+          <img
+            src={`${import.meta.env.BASE_URL}guardian-grid-logo.png`}
+            alt="Guardian Grid"
+            className="w-10 h-10 object-contain rounded"
+          />
           <span className="font-display font-bold text-xl tracking-wide text-foreground">
             Guardian<span className="text-primary">Grid</span>
           </span>
